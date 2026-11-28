@@ -71,7 +71,7 @@ if defined MISSING_TOOLS (
 echo All required FFmpeg tools are available.
 echo.
 
-:: Clear variables first – we'll read them from file or prompt
+:: Clear variables first, will be read from file or prompt
 set "SEEKBAR_PREVIEWS="
 set "SUBTITLES="
 set "THUMBNAIL_MODE="
@@ -88,13 +88,13 @@ if exist "#Setup.env" (
         if /i "%%a"=="LAUNCH_BROWSER" set "LAUNCH_BROWSER=%%b"
     )
     
-    :: Check each variable – if any is missing, ask for it
+    :: Check each variable, if any is missing, ask for it
     if not defined SUBTITLES goto ask_subtitles
     if not defined SEEKBAR_PREVIEWS goto ask_seekbar
     if not defined THUMBNAIL_MODE goto ask_thumbnail
     if not defined LAUNCH_BROWSER goto ask_browser
     
-    :: All variables are present – proceed
+    :: All variables are present - proceed
     goto env_loaded
 )
 
@@ -262,55 +262,62 @@ echo.
 goto env_loaded
 
 :env_loaded
+:: Wrapper: run a python script and let user press 's' at any time to terminate it.
+:: Absolute paths so it works from any cwd (including Algorithm\).
+set PY_WRAP="%~dp0venv\python.exe" "%~dp0LocalYT-Rev-Files\run_with_skip.py" "%~dp0venv\python.exe"
+
+echo Tip: Press 's' at any time during a script to skip it.
+echo.
+
 echo Generating missing channel pictures...
-.\venv\python.exe .\LocalYT-Rev-Files\createChannelpics.py
+%PY_WRAP% .\LocalYT-Rev-Files\createChannelpics.py
 
 echo Generating missing sub counts...
-.\venv\python.exe .\LocalYT-Rev-Files\createChannelsubs.py
+%PY_WRAP% .\LocalYT-Rev-Files\createChannelsubs.py
 
 echo Randomizing last subcount digits...
-.\venv\python.exe .\LocalYT-Rev-Files\createRandomSubcounts.py
+%PY_WRAP% .\LocalYT-Rev-Files\createRandomSubcounts.py
 
 echo Organizing Community posts...
-.\venv\python.exe .\LocalYT-Rev-Files\FormatCommunityPosts.py
+%PY_WRAP% .\LocalYT-Rev-Files\FormatCommunityPosts.py
 
 echo Fixing comment underscores...
-.\venv\python.exe .\LocalYT-Rev-Files\FixCommentUnderscores.py
+%PY_WRAP% .\LocalYT-Rev-Files\FixCommentUnderscores.py
 
 echo Fixing _NA in subtitle file names...
-.\venv\python.exe .\LocalYT-Rev-Files\FixSubNA.py
+%PY_WRAP% .\LocalYT-Rev-Files\FixSubNA.py
 
 echo Deduplicating general English and US English subtitles...
-.\venv\python.exe .\LocalYT-Rev-Files\FixEnglishSubDupes.py
+%PY_WRAP% .\LocalYT-Rev-Files\FixEnglishSubDupes.py
 
 :: Subtitles Section
 if /i "!SUBTITLES!"=="yes" (
     echo Generating subtitles...
-    .\venv\python.exe .\LocalYT-Rev-Files\run.py --all --model small.en --task transcribe -y
+    %PY_WRAP% .\LocalYT-Rev-Files\run.py --all --model small.en --task transcribe -y
 ) else (
     echo Skipping subtitle generation...
 )
 
 echo Fixing auto-generated subtitle structuring...
-.\venv\python.exe .\LocalYT-Rev-Files\srt_fixer_cli.py -idir subtitles -odir subtitles
+%PY_WRAP% .\LocalYT-Rev-Files\srt_fixer_cli.py -idir subtitles -odir subtitles
 
 echo Fixing umlauts before moving metadata...
-.\venv\python.exe .\LocalYT-Rev-Files\FixUmlauts.py --apply
+%PY_WRAP% .\LocalYT-Rev-Files\FixUmlauts.py --apply
 
 echo Cleaning up file names (making 4k Video Downloader file names compatible with yt-dlp file names)...
-.\venv\python.exe .\LocalYT-Rev-Files\remove_special_characters.py
+%PY_WRAP% .\LocalYT-Rev-Files\remove_special_characters.py
 
 echo Removing emojis from file names...
-.\venv\python.exe .\LocalYT-Rev-Files\remove_emojis.py
+%PY_WRAP% .\LocalYT-Rev-Files\remove_emojis.py
 
 echo Generating thumbnails...
-.\venv\python.exe .\LocalYT-Rev-Files\createThumbnails.py
+%PY_WRAP% .\LocalYT-Rev-Files\createThumbnails.py
 
 echo Adjusting all thumbnails to 16:9...
-.\venv\python.exe .\LocalYT-Rev-Files\CropThumbnails.py --mode !THUMBNAIL_MODE!
+%PY_WRAP% .\LocalYT-Rev-Files\CropThumbnails.py --mode !THUMBNAIL_MODE!
 
 echo Generating videolengths...
-.\venv\python.exe .\LocalYT-Rev-Files\createVideolengths.py
+%PY_WRAP% .\LocalYT-Rev-Files\createVideolengths.py
 goto continue
 
 :skipvideolengths
@@ -319,20 +326,20 @@ goto continue
 
 :continue
 echo Generating view counts...
-.\venv\python.exe .\LocalYT-Rev-Files\createviews.py
+%PY_WRAP% .\LocalYT-Rev-Files\createviews.py
 
 echo Generating video stats...
-.\venv\python.exe .\LocalYT-Rev-Files\createVideostats.py
+%PY_WRAP% .\LocalYT-Rev-Files\createVideostats.py
 
 echo Calculating total channel view counts and archived date...
-.\venv\python.exe .\LocalYT-Rev-Files\createChannelstats.py
+%PY_WRAP% .\LocalYT-Rev-Files\createChannelstats.py
 
 :: Video Tagging Section (embedding model)
 echo Running Algorithm setup...
 
 REM Step 1: Run create-filename-list.py from Algorithm directory
 cd Algorithm
-..\venv\python.exe create-filename-list.py --untagged
+%PY_WRAP% create-filename-list.py --untagged
 if errorlevel 1 (
     echo Error running create-filename-list.py
     cd ..
@@ -380,7 +387,7 @@ goto check_model
 
 REM Step 4: Run analyze.py from Algorithm directory
 cd Algorithm
-..\venv\python.exe analyze.py
+%PY_WRAP% analyze.py
 if errorlevel 1 (
     echo Error running analyze.py
     cd ..
@@ -395,42 +402,42 @@ taskkill /F /IM llama-server.exe >nul 2>&1
 echo Continuing with other tasks...
 
 echo Organizing playlist metadata...
-.\venv\python.exe .\LocalYT-Rev-Files\MovePlaylistMetadata.py
+%PY_WRAP% .\LocalYT-Rev-Files\MovePlaylistMetadata.py
 
 echo Generating filenames...
-.\venv\python.exe .\LocalYT-Rev-Files\createFilenames.py
+%PY_WRAP% .\LocalYT-Rev-Files\createFilenames.py
 
 echo Fixing umlauts after metadata...
-.\venv\python.exe .\LocalYT-Rev-Files\FixUmlauts.py
+%PY_WRAP% .\LocalYT-Rev-Files\FixUmlauts.py
 
 echo Generating filedates...
-.\venv\python.exe .\LocalYT-Rev-Files\createFiledates.py
+%PY_WRAP% .\LocalYT-Rev-Files\createFiledates.py
 
 echo Generating playlist order files...
-.\venv\python.exe .\LocalYT-Rev-Files\createPlaylistorders.py
+%PY_WRAP% .\LocalYT-Rev-Files\createPlaylistorders.py
 
 echo Generating small thumbnails...
-.\venv\python.exe .\LocalYT-Rev-Files\createSmallThumbnails.py
+%PY_WRAP% .\LocalYT-Rev-Files\createSmallThumbnails.py
 
 echo Generationg video resolution + codec files...
-.\venv\python.exe .\LocalYT-Rev-Files\createVideoresolutions.py
+%PY_WRAP% .\LocalYT-Rev-Files\createVideoresolutions.py
 
 echo Generating filedate cache...
-.\venv\python.exe .\LocalYT-Rev-Files\generate_filedate_cache.py
+%PY_WRAP% .\LocalYT-Rev-Files\generate_filedate_cache.py
 
 echo Calculating most common channel tags...
-.\venv\python.exe .\LocalYT-Rev-Files\createChanneltags.py
+%PY_WRAP% .\LocalYT-Rev-Files\createChanneltags.py
 
 echo Caching all metadata...
-.\venv\python.exe .\LocalYT-Rev-Files\generate_metadata_cache.py
+%PY_WRAP% .\LocalYT-Rev-Files\generate_metadata_cache.py
 
 echo Generating home previews...
-.\venv\python.exe .\LocalYT-Rev-Files\generate_home_previews.py -o
+%PY_WRAP% .\LocalYT-Rev-Files\generate_home_previews.py -o
 
 :: Seek Bar Previews Section
 if /i "!SEEKBAR_PREVIEWS!"=="yes" (
     echo Generating seek bar previews...
-    .\venv\python.exe .\LocalYT-Rev-Files\createSpriteImages.py --workers 1
+    %PY_WRAP% .\LocalYT-Rev-Files\createSpriteImages.py --workers 1
 ) else (
     echo Skipping seek bar previews...
 )
