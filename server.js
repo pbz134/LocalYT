@@ -1609,7 +1609,7 @@ try {
                     `${Object.keys(metadataCache.channels || {}).length} channels, ` +
                     `${Object.keys(metadataCache.playlists || {}).length} playlists.`);
     } else {
-        console.log('metadata_cache.json not found — run LocalYT-Rev-Files/generate_metadata_cache.py to enable it.');
+        console.log('metadata_cache.json not found. Run LocalYT-Rev-Files/generate_metadata_cache.py to enable it.');
     }
 } catch (err) {
     console.error('Failed to load metadata_cache.json:', err.message);
@@ -5452,6 +5452,6 @@ console.log(`[Transcode] Initialized. Engine: ${getTranscodeConfig().engine}, ` 
     initializeChannelShortLinks();
 
     app.listen(PORT, '0.0.0.0', () => {
-        console.log(`\nServer is running on http://localhost:${PORT}`);
+        console.log(`\nServer is running on http://localhost:${PORT}, Public link: https://www.localyt.net`);
     });
 })();
