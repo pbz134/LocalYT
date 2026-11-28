@@ -561,7 +561,9 @@ app.get('/v/:code', (req, res) => {
     if (req.query.t) redirectUrl += `&t=${encodeURIComponent(req.query.t)}`;
     if (req.query.pl) {
         const plCode = req.query.pl;
-        const playlistName = shortCodeToPlaylistMap.get(plCode);
+        // Playlist codes now map to "Channel/Playlist" keys, but video.html
+        // expects the bare playlist name (playlist path below the channel).
+        const playlistName = shortCodeToPlaylistNameMap.get(plCode) || shortCodeToPlaylistMap.get(plCode);
         if (playlistName) {
             redirectUrl += `&playlist=${encodeURIComponent(playlistName)}`;
         } else {
@@ -576,9 +578,20 @@ app.get('/v/:code', (req, res) => {
 });
 
 // --- PLAYLIST SHORT LINK SYSTEM ---
-let playlistShortMap = new Map();
-let shortCodeToPlaylistMap = new Map();
+// Keys are the full path below the videos dir INCLUDING the channel:
+//   "Channel/Playlist" or "Channel/Sub1/Sub2" for nested playlists.
+// This keeps playlists with the same name in different channels apart
+// (e.g. LocalYT-Misc/Andere vs FlyingKitty/Andere).
+let playlistShortMap = new Map();            // key -> code
+let shortCodeToPlaylistMap = new Map();      // code -> key ("Channel/Playlist")
+let shortCodeToPlaylistNameMap = new Map();  // code -> bare playlist name (path below the channel)
+let shortCodeToPlaylistChannelMap = new Map();// code -> channel (from the key prefix)
 const PLAYLIST_SHORT_FILE = path.join(__dirname, 'playlist_shortlinks.json');
+
+// Legacy entries from the old format ("Playlist" -> code, no channel prefix).
+// They are kept so existing short links stay valid and can be adopted
+// (same code, new prefixed key) when the channel becomes known.
+let legacyPlaylistShortMap = new Map();      // bare playlist name -> code
 
 let playlistCodeToChannelMap = new Map();
 
@@ -586,6 +599,26 @@ function registerPlaylistChannel(code, channel) {
     if (code && channel && !playlistCodeToChannelMap.has(code)) {
         playlistCodeToChannelMap.set(code, channel);
     }
+}
+
+function getPlaylistShortKey(playlistName, channel) {
+    return channel ? `${channel}/${playlistName}` : playlistName;
+}
+
+// Move a legacy code to the channel-aware key (keeps the URL stable).
+function adoptLegacyPlaylistCode(playlistName, channel) {
+    const code = legacyPlaylistShortMap.get(playlistName);
+    if (!code) return null;
+    legacyPlaylistShortMap.delete(playlistName);
+    playlistShortMap.delete(playlistName); // drop the old bare key
+    const key = getPlaylistShortKey(playlistName, channel);
+    playlistShortMap.set(key, code);
+    shortCodeToPlaylistMap.set(code, key);
+    shortCodeToPlaylistNameMap.set(code, playlistName);
+    shortCodeToPlaylistChannelMap.set(code, channel);
+    savePlaylistLinksToFile();
+    console.log(`Migrated playlist short link "${playlistName}" -> "${key}" (${code})`);
+    return code;
 }
 
 function generatePlaylistShortCode() {
@@ -603,15 +636,34 @@ function generatePlaylistShortCode() {
     return code;
 }
 
-function getOrCreatePlaylistShortCode(playlistName) {
+function getOrCreatePlaylistShortCode(playlistName, channel) {
     if (!playlistName || typeof playlistName !== 'string') return null;
-    if (playlistShortMap.has(playlistName)) {
-        return playlistShortMap.get(playlistName);
+    const key = getPlaylistShortKey(playlistName, channel);
+    if (playlistShortMap.has(key)) {
+        return playlistShortMap.get(key);
+    }
+    if (!channel) {
+        // No channel given: resolve it from videoArray so the code is stored
+        // under "Channel/Name" instead of creating a duplicate bare entry.
+        for (const video of videoArray) {
+            const parts = video.path.split('/');
+            if (parts.length > 2 && parts.slice(1, -1).join('/') === playlistName) {
+                return getOrCreatePlaylistShortCode(playlistName, parts[0]);
+            }
+        }
+    }
+    // Re-use the legacy code for this playlist name if it is still free,
+    // so old short links keep working without regeneration.
+    const legacyCode = legacyPlaylistShortMap.get(playlistName);
+    if (legacyCode && shortCodeToPlaylistMap.get(legacyCode) === playlistName) {
+        return adoptLegacyPlaylistCode(playlistName, channel);
     }
     const code = generatePlaylistShortCode();
     if (!code) return null;
-    playlistShortMap.set(playlistName, code);
-    shortCodeToPlaylistMap.set(code, playlistName);
+    playlistShortMap.set(key, code);
+    shortCodeToPlaylistMap.set(code, key);
+    shortCodeToPlaylistNameMap.set(code, playlistName);
+    if (channel) shortCodeToPlaylistChannelMap.set(code, channel);
     savePlaylistLinksToFile();
     return code;
 }
@@ -1487,13 +1539,38 @@ app.get('/metadata_cache.json', (req, res, next) => {
 
 // --- PLAYLIST SHORT LINK SYSTEM (INITIALIZATION) ---
 function initializePlaylistShortLinks() {
+    // Channel names on disk, used to tell the new "Channel/Playlist" key
+    // format apart from legacy bare playlist names.
+    const knownChannels = new Set();
+    try {
+        const videosRoot = path.join(__dirname, 'videos');
+        if (fs.existsSync(videosRoot)) {
+            fs.readdirSync(videosRoot, { withFileTypes: true })
+                .filter(d => d.isDirectory())
+                .forEach(d => knownChannels.add(d.name));
+        }
+    } catch (err) {
+        console.warn('Could not list channel folders for playlist link loading:', err.message);
+    }
+
     if (fs.existsSync(PLAYLIST_SHORT_FILE)) {
         try {
             const data = fs.readFileSync(PLAYLIST_SHORT_FILE, 'utf8');
             const links = JSON.parse(data);
-            for (const [name, code] of Object.entries(links)) {
-                playlistShortMap.set(name, code);
-                shortCodeToPlaylistMap.set(code, name);
+            for (const [key, code] of Object.entries(links)) {
+                const firstSeg = key.includes('/') ? key.split('/')[0] : null;
+                const isChannelPrefixed = firstSeg !== null && knownChannels.has(firstSeg);
+                playlistShortMap.set(key, code);
+                shortCodeToPlaylistMap.set(code, key);
+                if (isChannelPrefixed) {
+                    // New format: "Channel/Playlist..." (nested playlists keep their sub-path)
+                    shortCodeToPlaylistChannelMap.set(code, firstSeg);
+                    shortCodeToPlaylistNameMap.set(code, key.slice(firstSeg.length + 1));
+                } else {
+                    // Legacy format: bare playlist name, channel unknown for now
+                    shortCodeToPlaylistNameMap.set(code, key);
+                    legacyPlaylistShortMap.set(key, code);
+                }
             }
             console.log(`${playlistShortMap.size} Playlist Short Links loaded.`);
             console.log(`${videoArray.length} media files loaded.`);
@@ -1502,38 +1579,57 @@ function initializePlaylistShortLinks() {
         }
     }
     let newCodesGenerated = 0;
+    let legacyMigrated = 0;
     const playlistsFound = new Set();
     videoArray.forEach(video => {
         const parts = video.path.split('/');
         if (parts.length > 2) {
-            const playlistName = parts.slice(1, -1).join('/');
-            if (playlistName) {
-                playlistsFound.add(playlistName);
-            }
+            // Full key including the channel: "Channel/Playlist(/Sub...)"
+            playlistsFound.add(parts.slice(0, -1).join('/'));
         }
     });
-    playlistsFound.forEach(playlistName => {
-        if (!playlistShortMap.has(playlistName)) {
-            const code = generatePlaylistShortCode();
-            if (code) {
-                playlistShortMap.set(playlistName, code);
-                shortCodeToPlaylistMap.set(code, playlistName);
-                newCodesGenerated++;
-            }
+    playlistsFound.forEach(fullKey => {
+        if (playlistShortMap.has(fullKey)) {
+            return;
+        }
+        let code = null;
+        // Migrate a legacy code for the same bare playlist name so the
+        // existing short link URL does not change.
+        const channel = fullKey.split('/')[0];
+        const bareName = fullKey.slice(channel.length + 1);
+        if (legacyPlaylistShortMap.has(bareName)) {
+            code = adoptLegacyPlaylistCode(bareName, channel);
+            if (code) legacyMigrated++;
+        }
+        if (!code) {
+            code = generatePlaylistShortCode();
+        }
+        if (code) {
+            playlistShortMap.set(fullKey, code);
+            shortCodeToPlaylistMap.set(code, fullKey);
+            shortCodeToPlaylistNameMap.set(code, bareName);
+            shortCodeToPlaylistChannelMap.set(code, channel);
+            newCodesGenerated++;
         }
     });
     if (newCodesGenerated > 0) {
         savePlaylistLinksToFile();
         console.log(`${newCodesGenerated} new Playlist Short Links generated. Total: ${playlistShortMap.size}`);
     }
+    if (legacyMigrated > 0) {
+        console.log(`${legacyMigrated} legacy Playlist Short Links migrated to the channel-aware format.`);
+    }
 
     videoArray.forEach(video => {
         const parts = video.path.split('/');
         if (parts.length > 2) {
             const channel = parts[0];
-            const playlistName = parts.slice(1, -1).join('/');
-            const code = playlistShortMap.get(playlistName);
-            if (code) registerPlaylistChannel(code, channel);
+            const fullKey = parts.slice(0, -1).join('/');
+            const code = playlistShortMap.get(fullKey);
+            if (code) {
+                registerPlaylistChannel(code, channel);
+                shortCodeToPlaylistChannelMap.set(code, channel);
+            }
         }
     });
 }
@@ -3679,10 +3775,9 @@ app.get('/api/playlist-shortlink', (req, res) => {
     const channel = req.query.channel;
     if (!playlist) return res.status(400).json({ error: 'Missing playlist' });
 
-    let code = playlistShortMap.get(playlist);
-    if (!code) {
-        code = getOrCreatePlaylistShortCode(playlist);
-    }
+    // Keys are channel-prefixed ("Channel/Playlist") so two channels can have
+    // playlists with the same name without overwriting each other.
+    let code = getOrCreatePlaylistShortCode(playlist, channel);
     if (!code) return res.status(404).json({ error: 'Could not create short link' });
 
     // Register the channel so /p/:code can resolve it later,
@@ -3695,25 +3790,37 @@ app.get('/api/playlist-shortlink', (req, res) => {
 // Standalone playlist short link redirect
 app.get('/p/:code', (req, res) => {
     const code = req.params.code;
-    const playlistName = shortCodeToPlaylistMap.get(code);
-    if (!playlistName) {
+    const key = shortCodeToPlaylistMap.get(code);
+    if (!key) {
         return res.status(404).send('Playlist short link not found');
     }
+    // Bare playlist name (path below the channel), used in playlist.html URLs
+    const playlistName = shortCodeToPlaylistNameMap.get(code) || key;
 
-    let channel = playlistCodeToChannelMap.get(code);
-    // Fallback: scan videoArray if the map is stale (e.g. playlist was uploaded
-    // after startup but never triggered /api/playlist-shortlink yet).
+    let channel = playlistCodeToChannelMap.get(code) || shortCodeToPlaylistChannelMap.get(code);
     if (!channel) {
+        // Fallback: scan videoArray if the maps are stale (e.g. playlist was
+        // uploaded after startup but never triggered /api/playlist-shortlink).
+        // First match the full "Channel/Playlist" key, then a legacy bare name.
         for (const video of videoArray) {
             const parts = video.path.split('/');
-            if (parts.length > 2) {
-                const pl = parts.slice(1, -1).join('/');
-                if (pl === playlistName) {
+            if (parts.length > 2 && parts.slice(0, -1).join('/') === key) {
+                channel = parts[0];
+                break;
+            }
+        }
+        if (!channel) {
+            for (const video of videoArray) {
+                const parts = video.path.split('/');
+                if (parts.length > 2 && parts.slice(1, -1).join('/') === key) {
                     channel = parts[0];
-                    registerPlaylistChannel(code, channel);
                     break;
                 }
             }
+        }
+        if (channel) {
+            registerPlaylistChannel(code, channel);
+            shortCodeToPlaylistChannelMap.set(code, channel);
         }
     }
     if (!channel) {
@@ -3762,10 +3869,10 @@ app.get('/api/shortlink', (req, res) => {
     if (!videoCode) return res.status(404).json({ error: 'Video short link not found' });
     let shortPath = `/v/${videoCode}`;
     if (playlist && playlist.trim() !== '') {
-        const plCode = getOrCreatePlaylistShortCode(playlist);
+        const channel = video.split('/')[0];
+        const plCode = getOrCreatePlaylistShortCode(playlist, channel);
         if (plCode) {
             shortPath += `?pl=${plCode}`;
-            const channel = video.split('/')[0];
             if (channel) registerPlaylistChannel(plCode, channel);
         }
     }
@@ -5452,6 +5559,6 @@ console.log(`[Transcode] Initialized. Engine: ${getTranscodeConfig().engine}, ` 
     initializeChannelShortLinks();
 
     app.listen(PORT, '0.0.0.0', () => {
-        console.log(`\nServer is running on http://localhost:${PORT}`);
+        console.log(`\nServer is running on http://localhost:${PORT});
     });
 })();
