@@ -12,14 +12,15 @@ if sys.stdout.encoding and sys.stdout.encoding.lower() != 'utf-8':
 if sys.stderr.encoding and sys.stderr.encoding.lower() != 'utf-8':
     sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 
-# Determine paths relative to this script's location (inside /LocalYT-Rev-Files)
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+SCRIPT_DIR  = os.path.dirname(os.path.abspath(__file__))
 SERVER_ROOT = os.path.dirname(SCRIPT_DIR)
-CACHE_FILE = os.path.join(SERVER_ROOT, "video_cache.json")
-OUTPUT_DIR = os.path.join(SERVER_ROOT, "channel-home-previews")
+
+METADATA_CACHE_FILE = os.path.join(SERVER_ROOT, "metadata_cache.json")
+VERSIONS_FILE       = os.path.join(SERVER_ROOT, "metadata_cache_versions.json")
+
+OUTPUT_DIR     = os.path.join(SERVER_ROOT, "channel-home-previews")
 META_CACHE_DIR = os.path.join(SERVER_ROOT, "channel-home-meta-cache")
-# Manifest that remembers each channel's last-known video count
-MANIFEST_FILE = os.path.join(SERVER_ROOT, "channel-home-preview-manifest.json")
+MANIFEST_FILE  = os.path.join(SERVER_ROOT, "channel-home-preview-manifest.json")
 
 
 def parse_eu_date(date_str):
@@ -50,13 +51,33 @@ def strip_extension(filename):
     return re.sub(r'\.(mp4|mp3|mkv|avi|mov|wmv|flv|webm)$', '', filename, flags=re.IGNORECASE)
 
 
+def load_metadata_cache_as_video_list():
+    """Load metadata_cache.json and normalise to a video_cache-like list.
+
+    Each item gets a 'path' field (extension-less, matching metadata_cache.json keys)
+    plus displayName, fileDate, etc. — the exact subset this script consumes.
+    """
+    if not os.path.exists(METADATA_CACHE_FILE):
+        return None
+    with open(METADATA_CACHE_FILE, 'r', encoding='utf-8') as f:
+        md = json.load(f)
+
+    out = []
+    for path, meta in md.get("videos", {}).items():
+        if path.startswith('._'):
+            continue
+        entry = dict(meta)
+        entry["path"] = path
+        out.append(entry)
+    return out
+
+
 def generate_meta_cache(channel, all_channel_videos, playlists, force_overwrite):
     """Generates metadata cache for ALL videos and playlists in a channel."""
     os.makedirs(META_CACHE_DIR, exist_ok=True)
 
     meta_cache_file = os.path.join(META_CACHE_DIR, f"{channel}.json")
 
-    # Load existing cache to avoid redundant disk reads
     if os.path.exists(meta_cache_file) and not force_overwrite:
         try:
             with open(meta_cache_file, 'r', encoding='utf-8') as f:
@@ -82,7 +103,7 @@ def generate_meta_cache(channel, all_channel_videos, playlists, force_overwrite)
         # View count
         vc_path = os.path.join(SERVER_ROOT, "viewcounts", f"{video_path_without_ext}.txt")
         if not os.path.exists(vc_path):
-             vc_path = os.path.join(SERVER_ROOT, "viewcounts", f"{video_path_without_ext}.txt".replace('/', os.sep))
+            vc_path = os.path.join(SERVER_ROOT, "viewcounts", f"{video_path_without_ext}.txt".replace('/', os.sep))
         if os.path.exists(vc_path):
             with open(vc_path, 'r', encoding='utf-8') as f:
                 meta["viewCount"] = f.read().strip() or "0"
@@ -96,7 +117,7 @@ def generate_meta_cache(channel, all_channel_videos, playlists, force_overwrite)
         # Original Filename (used as displayName)
         fn_path = os.path.join(SERVER_ROOT, "filenames", f"{video_path_without_ext}.txt")
         if not os.path.exists(fn_path):
-             fn_path = os.path.join(SERVER_ROOT, "filenames", f"{video_path_without_ext}.txt".replace('/', os.sep))
+            fn_path = os.path.join(SERVER_ROOT, "filenames", f"{video_path_without_ext}.txt".replace('/', os.sep))
         if os.path.exists(fn_path):
             with open(fn_path, 'r', encoding='utf-8') as f:
                 meta["displayName"] = f.read().strip()
@@ -120,8 +141,10 @@ def generate_meta_cache(channel, all_channel_videos, playlists, force_overwrite)
     # Process all playlists
     channel_playlists = [pl_path for (ch, pl_path) in playlists.keys() if ch == channel]
     for pl_path in channel_playlists:
-        # Skip if we already have complete metadata (including the newly added video names)
-        if pl_path in meta_cache and meta_cache[pl_path].get("videoCount") and meta_cache[pl_path].get("thumbnail") is not None and meta_cache[pl_path].get("firstVideoName") is not None:
+        if (pl_path in meta_cache
+                and meta_cache[pl_path].get("videoCount")
+                and meta_cache[pl_path].get("thumbnail") is not None
+                and meta_cache[pl_path].get("firstVideoName") is not None):
             continue
 
         pl_meta_path = os.path.join(SERVER_ROOT, "playlist-meta", f"{pl_path}.json")
@@ -134,7 +157,6 @@ def generate_meta_cache(channel, all_channel_videos, playlists, force_overwrite)
         meta["firstVideoName"] = None
         meta["secondVideoName"] = None
 
-        # Try loading from playlist-meta.json
         if os.path.exists(pl_meta_path):
             try:
                 with open(pl_meta_path, 'r', encoding='utf-8') as f:
@@ -144,14 +166,11 @@ def generate_meta_cache(channel, all_channel_videos, playlists, force_overwrite)
             except Exception:
                 pass
 
-        # Fallback: If playlist-meta was missing or incomplete, fetch data directly from video_cache paths
         if not meta["thumbnail"] or meta["firstVideoName"] is None:
             if pl_videos:
-                # Fallback video count
                 if meta["videoCount"] == 0:
                     meta["videoCount"] = len(pl_videos)
 
-                # Fallback thumbnail (Use the first video's thumbnail)
                 if not meta["thumbnail"]:
                     v1_path = pl_videos[0].get("path", "")
                     if v1_path:
@@ -162,7 +181,6 @@ def generate_meta_cache(channel, all_channel_videos, playlists, force_overwrite)
                         if os.path.exists(thumb_path):
                             meta["thumbnail"] = f"/thumbnails/{v1_path_without_ext}.jpg"
 
-                # 1. First Video Name
                 if meta["firstVideoName"] is None:
                     v1_path = pl_videos[0].get("path", "")
                     if v1_path:
@@ -174,7 +192,6 @@ def generate_meta_cache(channel, all_channel_videos, playlists, force_overwrite)
                             with open(fn1_path, 'r', encoding='utf-8') as f1:
                                 meta["firstVideoName"] = f1.read().strip()
 
-                # 2. Second Video Name
                 if meta["secondVideoName"] is None and len(pl_videos) > 1:
                     v2_path = pl_videos[1].get("path", "")
                     if v2_path:
@@ -188,10 +205,8 @@ def generate_meta_cache(channel, all_channel_videos, playlists, force_overwrite)
 
         meta_cache[pl_path] = meta
 
-    # Clean up deleted videos/playlists that no longer exist
     valid_paths = set(v["path"] for v in all_channel_videos) | set(channel_playlists)
-    keys_to_remove = [k for k in meta_cache.keys() if k not in valid_paths]
-    for k in keys_to_remove:
+    for k in [k for k in meta_cache.keys() if k not in valid_paths]:
         del meta_cache[k]
 
     with open(meta_cache_file, 'w', encoding='utf-8') as f:
@@ -199,11 +214,10 @@ def generate_meta_cache(channel, all_channel_videos, playlists, force_overwrite)
 
 
 def generate_preview_rows(channel, playlists, standalone_videos, all_channel_videos):
-    """Generate preview data: 5 recent videos, up to 6 playlists, all other videos shuffled."""
+    """Generate preview data: 5 recent videos, up to 6 playlists, up to 20 other videos."""
     rows = []
     recent_paths = set()
 
-    # 1. Pick the 5 most recent videos from the entire channel
     all_sorted = sorted(all_channel_videos, key=lambda v: parse_eu_date(v.get("fileDate")), reverse=True)
     for v in all_sorted[:5]:
         rows.append({
@@ -214,7 +228,6 @@ def generate_preview_rows(channel, playlists, standalone_videos, all_channel_vid
         })
         recent_paths.add(v["path"])
 
-    # 2. Pick up to 6 random playlists
     channel_playlists = [pl_path for (ch, pl_path) in playlists.keys() if ch == channel]
     playlists_to_use = random.sample(channel_playlists, min(6, len(channel_playlists)))
 
@@ -226,7 +239,6 @@ def generate_preview_rows(channel, playlists, standalone_videos, all_channel_vid
             "displayName": playlist_name
         })
 
-    # 3. Up to 20 remaining videos (shuffled)
     remaining_videos = [v for v in all_channel_videos if v["path"] not in recent_paths]
     if remaining_videos:
         random.shuffle(remaining_videos)
@@ -245,21 +257,28 @@ def main():
     parser = argparse.ArgumentParser(description="Generate Home tab preview and meta cache files for LocalYT channels.")
     parser.add_argument("-c", "--channel", type=str, help="Process only a specific channel (e.g., 'TWD98').")
     parser.add_argument("-o", "--overwrite", action="store_true", help="Force overwrite existing JSON files instead of skipping them.")
-
     args = parser.parse_args()
 
-    if not os.path.exists(CACHE_FILE):
-        print(f"Error: video_cache.json not found at {CACHE_FILE}")
+    # ---- 1. Load fresh metadata from metadata_cache.json (written moments ago by generate_metadata_cache.py)
+    video_cache = load_metadata_cache_as_video_list()
+    if video_cache is None:
+        print(f"Error: {METADATA_CACHE_FILE} not found.")
+        print("       Run generate_metadata_cache.py first.")
         return
-
-    # Load the cache to get the absolute truth of what videos exist right now
-    with open(CACHE_FILE, 'r', encoding='utf-8') as f:
-        video_cache = json.load(f)
 
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     os.makedirs(META_CACHE_DIR, exist_ok=True)
 
-    # Load the manifest of the previous run's per-channel video counts
+    # ---- 2. Load versions (from generate_metadata_cache.py) and our own manifest
+    versions = None
+    if os.path.exists(VERSIONS_FILE):
+        try:
+            with open(VERSIONS_FILE, 'r', encoding='utf-8') as f:
+                versions = json.load(f)
+        except Exception as e:
+            print(f"  [warn] could not read {VERSIONS_FILE}: {e}")
+            versions = None
+
     manifest = {}
     if os.path.exists(MANIFEST_FILE):
         try:
@@ -268,16 +287,19 @@ def main():
         except Exception:
             manifest = {}
 
-    # Group valid videos by their channel
-    playlists = defaultdict(list)
+    # One-shot migration from legacy {channel: int} format
+    if any(isinstance(v, int) for v in manifest.values()):
+        print("  Legacy manifest format detected, regenerating...")
+        manifest = {}
+
+    # ---- 3. Group videos by channel
+    playlists         = defaultdict(list)
     standalone_videos = defaultdict(list)
     all_channel_videos = defaultdict(list)
 
     for video in video_cache:
         path_parts = video["path"].split('/')
         channel = path_parts[0]
-
-        # Ignore hidden macOS resource fork files (e.g., "._video.mp4")
         if channel.startswith('._'):
             continue
 
@@ -289,44 +311,50 @@ def main():
         else:
             standalone_videos[channel].append(video)
 
-    # Identify all channels that actually have videos
     all_channels_in_cache = set(all_channel_videos.keys())
 
-    # Determine which channels to process based on CLI arguments
+    # ---- 4. Decide what to process
     if args.channel:
-        target_channels = [args.channel]
         if args.channel not in all_channels_in_cache:
-            print(f"Error: Channel '{args.channel}' not found in video_cache.json.")
+            print(f"Error: Channel '{args.channel}' not found in metadata_cache.json.")
             sys.exit(1)
+        to_process = [args.channel]
+        removed = []
+    elif args.overwrite:
+        to_process = list(all_channels_in_cache)
+        removed = [ch for ch in manifest if ch not in all_channels_in_cache]
+    elif versions is None:
+        print("  [warn] metadata_cache_versions.json missing — rescanning all channels.")
+        to_process = list(all_channels_in_cache)
+        removed = [ch for ch in manifest if ch not in all_channels_in_cache]
     else:
-        target_channels = list(all_channels_in_cache)
+        to_process = [
+            ch for ch in all_channels_in_cache
+            if manifest.get(ch) != versions.get(ch)
+        ]
+        removed = [ch for ch in manifest if ch not in all_channels_in_cache]
 
-    stats = {
-        "created": 0,
-        "updated": 0,
-        "skipped": 0
-    }
+    stats = {"created": 0, "updated": 0, "skipped": 0, "removed": 0}
 
-    for channel in target_channels:
+    # ---- 5. Delete stale output for removed channels
+    for ch in removed:
+        for p in (os.path.join(OUTPUT_DIR,      f"{ch}.json"),
+                  os.path.join(META_CACHE_DIR, f"{ch}.json")):
+            try:
+                os.remove(p)
+            except FileNotFoundError:
+                pass
+        manifest.pop(ch, None)
+        stats["removed"] += 1
+
+    # ---- 6. Process
+    for channel in to_process:
         out_file = os.path.join(OUTPUT_DIR, f"{channel}.json")
 
-        # Also compare the stored video count against the current one.
-        # A missing manifest entry (None) will never equal an int, so brand-new
-        # channels — or channels generated by an older version of this script —
-        # get regenerated automatically on the first run of the new script.
-        current_count = len(all_channel_videos[channel])
-        stored_count = manifest.get(channel)
-
-        if os.path.exists(out_file) and not args.overwrite and stored_count == current_count:
-            stats["skipped"] += 1
-            continue
-
-        # Single-line progress bar update
         sys.stdout.write(f'\rProcessing: {channel:<50}')
         sys.stdout.flush()
 
         preview_data = generate_preview_rows(channel, playlists, standalone_videos, all_channel_videos[channel])
-
         if not preview_data:
             stats["skipped"] += 1
             continue
@@ -336,32 +364,26 @@ def main():
         with open(out_file, 'w', encoding='utf-8') as f:
             json.dump(preview_data, f, indent=2, ensure_ascii=False)
 
-        # Generate the fast-loading meta cache for the frontend.
-        # Called with force_overwrite=False: new paths get added and deleted
-        # paths get cleaned up by the internal `valid_paths` filter — so the
-        # cache stays in sync whenever the video count changes.
         generate_meta_cache(channel, all_channel_videos[channel], playlists, args.overwrite)
 
-        # Rremember this channel's count for the next run
-        manifest[channel] = current_count
+        if versions is not None and channel in versions:
+            manifest[channel] = versions[channel]
 
         if is_update:
             stats["updated"] += 1
         else:
             stats["created"] += 1
 
-    # Clear the progress line cleanly
     sys.stdout.write('\r' + ' ' * 60 + '\r')
     sys.stdout.flush()
 
-    # Persist the manifest so the next run can compare against it.
-    # Channels that no longer exist in video_cache are dropped from the manifest
-    # so it doesn't grow unbounded.
-    manifest = {ch: count for ch, count in manifest.items() if ch in all_channels_in_cache}
+    # ---- 7. Persist manifest (drop channels that no longer exist)
+    manifest = {ch: v for ch, v in manifest.items() if ch in all_channels_in_cache}
     with open(MANIFEST_FILE, 'w', encoding='utf-8') as f:
         json.dump(manifest, f, indent=2, ensure_ascii=False)
 
-    print(f"Done! Created: {stats['created']}, Updated: {stats['updated']}, Skipped: {stats['skipped']}")
+    print(f"Done! Created: {stats['created']}, Updated: {stats['updated']}, "
+          f"Skipped: {stats['skipped']}, Removed: {stats['removed']}")
 
 
 if __name__ == "__main__":
