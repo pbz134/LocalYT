@@ -202,6 +202,9 @@
             // --- Recommendation popups setting ---
             this._showRecommendationPopups = true;
 
+            // --- Fullscreen availability (per-instance override via layoutControls.allowFullscreen) ---
+            this._allowFullscreen = !(this.options && this.options.layoutControls && this.options.layoutControls.allowFullscreen === false);
+
             // --- LocalYT logo  ---
             this._showLocalYTLogo = true;
 
@@ -354,6 +357,12 @@
          * Load the recommendation popups setting from localStorage and server.
          */
         loadRecommendationPopupsSetting() {
+            // Per-instance override: layoutControls.showRecommendationPopups === false wins
+            if (this.options && this.options.layoutControls && this.options.layoutControls.showRecommendationPopups === false) {
+                this._showRecommendationPopups = false;
+                return;
+            }
+
             // Default to true
             this._showRecommendationPopups = true;
         
@@ -3500,10 +3509,15 @@
             this.dom.progressContainer.addEventListener('touchstart', (e) => this.handleSeekDrag(e), { passive: false });
             
             // Fullscreen (unchanged)
-            this.dom.fullscreenBtn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                this.toggleFullScreen();
-            });
+            if (this._allowFullscreen) {
+                this.dom.fullscreenBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    this.toggleFullScreen();
+                });
+            } else {
+                // Fullscreen disabled for this instance: hide the fullscreen button
+                this.dom.fullscreenBtn.style.display = 'none';
+            }
             
             // Settings Button Logic (unchanged)
             this.dom.settingsBtn.addEventListener('click', (e) => {
@@ -4862,6 +4876,7 @@
                     this.showVolumeAnimation(newVolDown);
                     break;
                 case 'f':
+                    if (!this._allowFullscreen) break;
                     e.preventDefault();
                     this.toggleFullScreen();
                     break;
@@ -5350,6 +5365,9 @@
         }
 
         toggleFullScreen(state) {
+            // Fullscreen disabled for this instance (e.g. channel.html mini player)
+            if (!this._allowFullscreen) return;
+
             if (typeof state === 'undefined') {
                 state = !this.isFullScreen;
             }
