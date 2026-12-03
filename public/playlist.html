@@ -818,6 +818,13 @@
         return `${h}:${m}:${s}`;
     }
 
+    // Helper to determine if a path refers to a macOS metadata file (starts with "._")
+    function isMacMetadataFile(path) {
+        if (!path) return false;
+        const filename = path.split('/').pop();
+        return filename.startsWith('._');
+    }
+
     // Handle logo clicks and initial translations
     document.addEventListener('DOMContentLoaded', () => {
         // Apply legacy channel page style if preferred
@@ -1112,7 +1119,8 @@
                 for (const line of lines) {
                     try {
                         const obj = JSON.parse(line);
-                        if (obj.path) paths.push(obj.path);
+                        // Ignore macOS metadata files (starting with "._")
+                        if (obj.path && !isMacMetadataFile(obj.path)) paths.push(obj.path);
                     } catch (e) {
                         console.warn('Invalid JSON line in order file:', line);
                     }
@@ -1130,7 +1138,9 @@
                 // Now fetch videos
                 fetch(`/playlist-videos/${encodeURIComponent(channel)}/${encodeURIComponent(playlist)}`)
                     .then(response => response.json())
-                    .then(videos => {
+                    .then(rawVideos => {
+                        // Ignore macOS metadata files (files starting with "._")
+                        const videos = rawVideos.filter(v => v && v.path && !isMacMetadataFile(v.path));
                         allVideosData = videos;
                         replaceUrlWithPlaylistShortLink(channel, playlist);
 
