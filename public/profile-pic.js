@@ -244,6 +244,17 @@
         });
     }
 
+    function isTouchOrMobileDevice() {
+        try {
+            return (navigator.maxTouchPoints || 0) > 0
+                || window.matchMedia('(hover: none)').matches
+                || window.matchMedia('(pointer: coarse)').matches
+                || window.matchMedia('(max-width: 768px)').matches;
+        } catch (e) {
+            return false;
+        }
+    }
+
     function createMenuItem(icon, text, onClick) {
         const item = document.createElement('div');
         item.className = 'profile-menu-item';
@@ -899,7 +910,11 @@
         let userActions = document.querySelector('.user-actions');
         if (!userActions || document.getElementById('uploadBtn')) return;
 
+        // Uploading is never offered on mobile / touch devices
+        if (isTouchOrMobileDevice()) return;
+
         const wrapper = document.createElement('div');
+        wrapper.className = 'upload-btn-wrapper';
         wrapper.style.cssText = 'position:relative; margin-right:24px; display:flex; align-items:center;';
 
         const icon = document.createElement('img');
@@ -1807,6 +1822,11 @@
                 width: 28px; height: 28px; cursor: pointer;
                 filter: ${isLight ? 'invert(0)' : 'invert(1)'};
                 transition: filter 0.15s, opacity 0.15s;
+            }
+            /* Upload button is never shown on mobile / touch devices */
+            @media (max-width: 768px), (hover: none), (pointer: coarse) {
+                .upload-btn-wrapper,
+                .upload-icon { display: none !important; }
             }
             .upload-icon:hover { opacity: 0.8; }
             .notif-badge {
