@@ -3291,7 +3291,7 @@
         }
 
         bindEvents() {
-            // Video Events (unchanged)
+            // Video Events
             this.video.addEventListener('play', () => {
                 this.updatePlayPauseBtn(true);
                 this.updateCenterPlayBtn(true);
@@ -3382,7 +3382,7 @@
                 this.video.pause(); 
             });
             
-            // HD Badge Logic (unchanged)
+            // HD Badge Logic
             const updateHdBadge = () => {
                 if (!this.dom.settingsBtn) return;
                 
@@ -3486,7 +3486,7 @@
                 this.toggleMute();
             });
             
-            // Save volume to localStorage (unchanged)
+            // Save volume to localStorage
             this.video.addEventListener('volumechange', () => {
                 try {
                     localStorage.setItem('lyt_player_volume', JSON.stringify({
@@ -3496,7 +3496,7 @@
                 } catch (e) {}
             });
             
-            // Volume Bar Events (unchanged)
+            // Volume Bar Events
             this.dom.volumeBar.addEventListener('mousedown', (e) => this.handleVolumeDrag(e));
             this.dom.volumeBar.addEventListener('touchstart', (e) => this.handleVolumeDrag(e), { passive: false });
             
@@ -3504,11 +3504,11 @@
                 this.dom.volumeSliderWrap.classList.add('lyt_slider_visible');
             });
         
-            // Progress Bar seeking (unchanged)
+            // Progress Bar seeking
             this.dom.progressContainer.addEventListener('mousedown', (e) => this.handleSeekDrag(e));
             this.dom.progressContainer.addEventListener('touchstart', (e) => this.handleSeekDrag(e), { passive: false });
             
-            // Fullscreen (unchanged)
+            // Fullscreen
             if (this._allowFullscreen) {
                 this.dom.fullscreenBtn.addEventListener('click', (e) => {
                     e.stopPropagation();
@@ -3519,7 +3519,7 @@
                 this.dom.fullscreenBtn.style.display = 'none';
             }
             
-            // Settings Button Logic (unchanged)
+            // Settings Button Logic
             this.dom.settingsBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 this.toggleMenu(this.dom.settingsMenu);
@@ -3655,7 +3655,7 @@
                 }
             });
         
-            // Context Menu (unchanged)
+            // Context Menu
             this.wrapper.addEventListener('contextmenu', (e) => {
                 if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
                     e.preventDefault();
@@ -3689,7 +3689,7 @@
                 this.closeContextMenu();
             });
         
-            // Close menus on outside click (unchanged)
+            // Close menus on outside click
             document.addEventListener('click', (e) => {
                 if (!this.wrapper.contains(e.target)) {
                     this.closeAllMenus();
@@ -3697,7 +3697,7 @@
                 }
             });
             
-            // Video click for non‑touch devices (unchanged)
+            // Video click for non‑touch devices
             if (!('ontouchstart' in window || navigator.maxTouchPoints > 0)) {
                 this.video.addEventListener('click', () => {
                     this.video.paused ? this.video.play() : this.video.pause();
@@ -3714,26 +3714,26 @@
                 this.closeContextMenu();
             });
             
-            // Keyboard shortcuts (unchanged)
+            // Keyboard shortcuts
             document.addEventListener('keydown', (e) => this.handleKeyboard(e));
             
-            // Fullscreen change event (unchanged)
+            // Fullscreen change event
             document.addEventListener('fullscreenchange', () => this.onFullScreenChange());
             
-            // Auto-hide controls (unchanged)
+            // Auto-hide controls
             this.setupAutoHide();
             
-            // Subtitle cue change listener (unchanged)
+            // Subtitle cue change listener
             this.video.textTracks.addEventListener('change', () => {
                 this.updateSubtitlesDisplay();
             });
         
-            // Continuously update subtitles as the video plays (unchanged)
+            // Continuously update subtitles as the video plays
             this.video.addEventListener('timeupdate', () => {
                 this.updateSubtitlesDisplay();
             });
         
-            // Poster click to play (unchanged)
+            // Poster click to play
             if (this.dom.posterOverlay) {
                 this.dom.posterOverlay.addEventListener('click', () => {
                     this.video.play();
@@ -5163,7 +5163,7 @@
             // Store the overlay for reapply on fullscreen change
             this._statsOverlay = overlay;
         
-            // Stats update logic (unchanged)
+            // Stats update logic
             const video = this.video;
             let fpsFrames = 0;
             let fpsLastTime = performance.now();
