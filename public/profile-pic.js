@@ -1847,3 +1847,210 @@
         initProfilePic();
     }
 })();
+
+// ============================================================================
+// Settings page: profile picture upload / crop / remove wiring
+// ---------------------------------------------------------------------------
+// RESTORED PATCH: the settings-page profile-picture logic was lost when
+// profile-pic.js became the shared header script. The button existed but
+// nothing attached a click listener, so the file picker never opened.
+// This block restores: picker -> cropper modal (Cropper.js v1) -> upload,
+// plus the "Remove Picture" button.
+// NOTE (assumption): upload endpoint = POST /user-profile-pic with FormData
+// field "profilePic"; removal = DELETE /user-profile-pic. Adjust the two
+// constants below if your server routes differ.
+// ============================================================================
+(function () {
+    'use strict';
+
+    var UPLOAD_URL = '/user-profile-pic';    // POST (multipart, field "profilePic")
+    var REMOVE_URL = '/user-profile-pic';    // DELETE
+
+    // Only run on the settings page
+    var uploadBtn = document.getElementById('uploadBtn');
+    var fileInput = document.getElementById('fileInput');
+    var cropperModal = document.getElementById('cropperModal');
+    if (!uploadBtn || !fileInput || !cropperModal) return;
+    if (uploadBtn.dataset.picWired) return;      // double-init guard
+    uploadBtn.dataset.picWired = '1';
+
+    var PLACEHOLDER_SRC = '/LocalYT-Rev-Files/user-profile-placeholder.jpg';
+    var MAX_FILE_BYTES = 10 * 1024 * 1024;       // 10 MB
+    var CROP_SIZE = 512;                         // output canvas size (square)
+
+    var profilePicDisplay = document.getElementById('profilePicDisplay');
+    var removeBtn = document.getElementById('removeBtn');
+    var profileStatus = document.getElementById('profileStatus');
+    var errorToast = document.getElementById('errorToast');
+    var successToast = document.getElementById('successToast');
+    var imageToCrop = document.getElementById('imageToCrop');
+    var cancelCropBtn = document.getElementById('cancelCropBtn');
+    var doneCropBtn = document.getElementById('doneCropBtn');
+
+    var cropperInstance = null;
+    var isUploading = false;
+
+    function getLang(en, de) {
+        try {
+            return localStorage.getItem('language') === 'de' ? de : en;
+        } catch (e) { return en; }
+    }
+
+    function showToast(el, msg) {
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.add('visible');
+        setTimeout(function () { el.classList.remove('visible'); }, 3000);
+    }
+
+    function openCropModal(dataUrl) {
+        imageToCrop.src = dataUrl;
+        cropperModal.classList.add('active');
+        if (typeof Cropper === 'undefined') return;   // fallback: upload original below
+        cropperInstance = new Cropper(imageToCrop, {
+            viewMode: 1,
+            dragMode: 'move',
+            aspectRatio: 1,
+            autoCropArea: 1,
+            restore: false,
+            guides: true,
+            center: true,
+            highlight: false,
+            background: false
+        });
+    }
+
+    function closeCropModal() {
+        cropperModal.classList.remove('active');
+        if (cropperInstance) {
+            cropperInstance.destroy();
+            cropperInstance = null;
+        }
+        imageToCrop.removeAttribute('src');
+    }
+
+    function setStatus(hasCustom) {
+        if (hasCustom) {
+            profileStatus.textContent = getLang('Custom profile picture', 'Benutzerdefiniertes Profilbild');
+            removeBtn.classList.remove('hidden');
+        } else {
+            profileStatus.textContent = getLang('Using default profile picture', 'Standard-Profilbild wird verwendet');
+            removeBtn.classList.add('hidden');
+        }
+    }
+
+    function uploadBlob(blob) {
+        if (isUploading) return;
+        isUploading = true;
+        doneCropBtn.disabled = true;
+        doneCropBtn.textContent = getLang('Uploading...', 'Wird hochgeladen...');
+
+        var fd = new FormData();
+        fd.append('profilePic', blob, 'profile.jpg');
+
+        fetch(UPLOAD_URL, { method: 'POST', body: fd, credentials: 'same-origin' })
+            .then(function (res) {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.json().catch(function () { return {}; });
+            })
+            .then(function (data) {
+                var url = (data && data.picUrl) || (URL.createObjectURL(blob));
+                profilePicDisplay.src = url;
+                setStatus(true);
+                showToast(successToast, getLang('Profile picture updated', 'Profilbild aktualisiert'));
+                closeCropModal();
+            })
+            .catch(function () {
+                showToast(errorToast, getLang('Upload failed', 'Upload fehlgeschlagen'));
+            })
+            .finally(function () {
+                isUploading = false;
+                doneCropBtn.disabled = false;
+                doneCropBtn.textContent = getLang('Done', 'Fertig');
+                fileInput.value = '';
+            });
+    }
+
+    // --- 1. THE FIX: button click opens the file picker ---
+    uploadBtn.addEventListener('click', function () {
+        fileInput.click();
+    });
+
+    // --- 2. Selected file -> open cropper modal ---
+    fileInput.addEventListener('change', function () {
+        var file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+
+        if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
+            showToast(errorToast, getLang('Only JPG, PNG or WebP allowed', 'Nur JPG, PNG oder WebP erlaubt'));
+            fileInput.value = '';
+            return;
+        }
+        if (file.size > MAX_FILE_BYTES) {
+            showToast(errorToast, getLang('File is too large (max 10 MB)', 'Datei ist zu groß (max. 10 MB)'));
+            fileInput.value = '';
+            return;
+        }
+
+        if (typeof Cropper === 'undefined') {
+            // cropper.min.js missing -> upload the original file un-cropped
+            uploadBlob(file);
+            return;
+        }
+
+        var reader = new FileReader();
+        reader.onload = function (e) { openCropModal(e.target.result); };
+        reader.onerror = function () {
+            showToast(errorToast, getLang('Could not read the file', 'Datei konnte nicht gelesen werden'));
+            fileInput.value = '';
+        };
+        reader.readAsDataURL(file);
+    });
+
+    // --- 3. Cancel cropping ---
+    cancelCropBtn.addEventListener('click', function () {
+        closeCropModal();
+        fileInput.value = '';
+    });
+
+    // --- 4. Done cropping -> export canvas and upload ---
+    doneCropBtn.addEventListener('click', function () {
+        if (!cropperInstance || isUploading) return;
+        var canvas = cropperInstance.getCroppedCanvas({
+            width: CROP_SIZE,
+            height: CROP_SIZE,
+            imageSmoothingEnabled: true,
+            imageSmoothingQuality: 'high',
+            fillColor: '#000'
+        });
+        if (!canvas) {
+            showToast(errorToast, getLang('Cropping failed', 'Zuschneiden fehlgeschlagen'));
+            return;
+        }
+        canvas.toBlob(function (blob) {
+            if (!blob) {
+                showToast(errorToast, getLang('Cropping failed', 'Zuschneiden fehlgeschlagen'));
+                return;
+            }
+            uploadBlob(blob);
+        }, 'image/jpeg', 0.9);
+    });
+
+    // --- 5. Remove picture ---
+    if (removeBtn && !removeBtn.dataset.picWired) {
+        removeBtn.dataset.picWired = '1';
+        removeBtn.addEventListener('click', function () {
+            if (removeBtn.classList.contains('hidden')) return;
+            fetch(REMOVE_URL, { method: 'DELETE', credentials: 'same-origin' })
+                .then(function (res) {
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    profilePicDisplay.src = PLACEHOLDER_SRC;
+                    setStatus(false);
+                    showToast(successToast, getLang('Profile picture removed', 'Profilbild entfernt'));
+                })
+                .catch(function () {
+                    showToast(errorToast, getLang('Could not remove picture', 'Profilbild konnte nicht entfernt werden'));
+                });
+        });
+    }
+})();
