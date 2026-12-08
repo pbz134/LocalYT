@@ -3184,32 +3184,28 @@
         }
 
         buildQualityMenu() {
-            // Preserve the original (non-transcode) source for switching back
             if (!this._originalVideoSrc) {
                 this._originalVideoSrc = this.video.currentSrc || this.video.src;
             }
+            if (!this._originalVideoHeight && !this._activeTranscodeHeight && this.video.videoHeight > 0) {
+                this._originalVideoHeight = this.video.videoHeight;
+            }
         
-            // Audio files have no resolution → no quality row/submenu at all.
-            // dataset.mediaType is set by video.html; the videoWidth/Height===0
-            // fallback covers the initial call before loadedmetadata fires.
             const isAudio =
                 (this.video.dataset && this.video.dataset.mediaType === 'audio') ||
                 (this.video.videoWidth === 0 && this.video.videoHeight === 0);
         
             const qualityRow = this.dom.mainMenuContent.querySelector('.lyt_opt_quality');
-        
             if (isAudio) {
                 if (qualityRow) qualityRow.style.display = 'none';
                 if (this.dom.qualityMenu) this.dom.qualityMenu.style.display = 'none';
                 return;
             }
         
-            // Video path: make sure the row/submenu are visible again
-            // (they may have been hidden by an earlier audio-only call during init).
             if (qualityRow) qualityRow.style.display = '';
             if (this.dom.qualityMenu) this.dom.qualityMenu.style.display = '';
         
-            const h = this.video.videoHeight || 0;
+            const h = this._originalVideoHeight || this.video.videoHeight || 0;
             let originalLabel = 'Auto';
             if (h >= 2160) originalLabel = '2160p (4K)';
             else if (h >= 1440) originalLabel = '1440p (2K)';
@@ -3221,11 +3217,46 @@
             const activeHeight = this._activeTranscodeHeight || null;
             const autoActive = activeHeight === null ? ' lyt_active' : '';
             const initialHtml =
-                `<button class="lyt_menu_option lyt_quality_option${autoActive}" data-quality="0">${originalLabel} (Original)</button>`;
+                `<button class="lyt_menu_option lyt_quality_option${autoActive}" data-quality="0">${originalLabel}</button>`;
         
             this.dom.qualityMenu.querySelector('.lyt_menu_content').innerHTML = initialHtml;
+            this._ensureQualityInfoUI(originalLabel);
             this._refreshTranscodeQualities(originalLabel);
             this.updateMainMenuValues();
+        }
+
+        _ensureQualityInfoUI() {
+            if (!this.dom.qualityMenu || this.dom.qualityMenu.querySelector('.lyt_quality_info_btn')) return;
+        
+            const backBtn = this.dom.qualityMenu.querySelector('.lyt_submenu_back');
+            if (backBtn) {
+                backBtn.style.display = 'flex';
+                backBtn.style.alignItems = 'center';
+                backBtn.style.justifyContent = 'space-between';
+        
+                const infoBtn = document.createElement('span');
+                infoBtn.className = 'lyt_info_btn lyt_quality_info_btn';
+                infoBtn.title = this._lang === 'de' ? 'Info zu Transcoding' : 'Transcoding info';
+                infoBtn.textContent = 'i';
+                infoBtn.style.marginLeft = '12px';
+        
+                const infoBox = document.createElement('div');
+                infoBox.className = 'lyt_quality_info_box';
+                infoBox.style.cssText =
+                    'display:none; padding:10px 14px; font-size:12px; line-height:1.45; color:#ccc; ' +
+                    'background:rgba(0,0,0,0.35); border-top:1px solid rgba(255,255,255,0.12); white-space:normal; max-width:260px;';
+                infoBox.textContent = this._lang === 'de'
+                    ? 'Transcodierte Auflösungen werden live per FFmpeg neu berechnet (höhere CPU-Last, ggf. verzögertes Spulen). Die Originaldatei nutzt die unveränderte Quelle.'
+                    : 'Transcoded resolutions are encoded live via FFmpeg (higher CPU usage, seeking may restart stream). Original plays the source file directly.';
+        
+                infoBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    infoBox.style.display = infoBox.style.display === 'none' ? 'block' : 'none';
+                });
+        
+                backBtn.appendChild(infoBtn);
+                backBtn.insertAdjacentElement('afterend', infoBox);
+            }
         }
 
         async _refreshTranscodeQualities(originalLabel) {
@@ -3249,14 +3280,14 @@
 
                 const activeHeight = this._activeTranscodeHeight || null;
                 let html =
-                    `<button class="lyt_menu_option lyt_quality_option${activeHeight === null ? ' lyt_active' : ''}" data-quality="0">${originalLabel} (Original)</button>`;
+                    `<button class="lyt_menu_option lyt_quality_option${activeHeight === null ? ' lyt_active' : ''}" data-quality="0">${originalLabel}</button>`;
 
                 for (const q of data.qualities) {
                     const cls = activeHeight === q.height ? ' lyt_active' : '';
-                    html += `<button class="lyt_menu_option lyt_quality_option${cls}" data-quality="${q.height}">${q.label}</button>`;
+                    const transcodedLabel = `${q.label} (Transcoded)`;
+                    html += `<button class="lyt_menu_option lyt_quality_option${cls}" data-quality="${q.height}">${transcodedLabel}</button>`;
                 }
                 this.dom.qualityMenu.querySelector('.lyt_menu_content').innerHTML = html;
-
                 // Auto-apply the user's preferred quality on the first render.
                 // Only fires once per page load, and only if the preference
                 // is present in this video's available qualities.
@@ -3324,15 +3355,12 @@
             this.video.addEventListener('playing', () => this.showLoader(false));
             this.video.addEventListener('volumechange', () => this.updateVolumeIcon());
             this.video.addEventListener('loadedmetadata', () => {
-                // Defensive re-check: audio files have no video track.
-                // buildQualityMenu() also guards against this, but doing it here
-                // guarantees the row/submenu are suppressed even if the initial
-                // buildQualityMenu() (from setupControls, before metadata) slipped
-                // through because videoWidth/videoHeight were still 0.
                 if (this.video.videoWidth === 0 && this.video.videoHeight === 0) {
                     const qualityRow = this.dom.mainMenuContent.querySelector('.lyt_opt_quality');
                     if (qualityRow) qualityRow.style.display = 'none';
                     if (this.dom.qualityMenu) this.dom.qualityMenu.style.display = 'none';
+                } else if (!this._activeTranscodeHeight && this.video.videoHeight > 0) {
+                    this._originalVideoHeight = this.video.videoHeight;
                 }
 
                 this.buildSubtitlesMenu();

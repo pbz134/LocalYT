@@ -5444,7 +5444,12 @@ app.get('/transcode/:quality/*', async (req, res) => {
     const videoRelPath = decodeURIComponent(req.params[0] || '');
     const startOffset = Math.max(0, parseInt(req.query.start, 10) || 0);
     if (!videoRelPath || !quality) return res.status(400).send('Bad request');
-    if (videoRelPath.includes('..') || videoRelPath.includes('\0')) {
+
+    const hasTraversalSegment = videoRelPath
+        .split(/[\\/]+/)
+        .some(segment => segment === '..');
+
+    if (hasTraversalSegment || videoRelPath.includes('\0')) {
         return res.status(400).send('Invalid path');
     }
 
@@ -5559,6 +5564,6 @@ console.log(`[Transcode] Initialized. Engine: ${getTranscodeConfig().engine}, ` 
     initializeChannelShortLinks();
 
     app.listen(PORT, '0.0.0.0', () => {
-        console.log(`\nServer is running on http://localhost:${PORT});
+        console.log(`\nServer is running on http://localhost:${PORT}, Public link: https://www.localyt.net`);
     });
 })();
