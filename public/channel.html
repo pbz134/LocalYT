@@ -454,7 +454,7 @@
             width: 100%;
             max-width: 100%;
         }
-        /* Videos tab: dynamic columns using CSS custom property */
+/* Videos tab: dynamic columns using CSS custom property */
         #videosTab .channel-videos:not(.list-view) {
             gap: 16px;
         }
@@ -465,6 +465,20 @@
         }
         /* Ensure thumbnails keep 16:9 */
         #videosTab .channel-videos .video-item .video-thumbnail {
+            height: auto;
+            aspect-ratio: 16 / 9;
+        }
+
+        /* Search tab: dynamic columns using CSS custom property */
+        #searchTab .channel-search-results {
+            gap: 16px;
+        }
+        #searchTab .channel-search-results .video-item {
+            flex: 0 0 calc((100% - (var(--videos-per-row, 4) - 1) * 16px) / var(--videos-per-row, 4));
+            max-width: calc((100% - (var(--videos-per-row, 4) - 1) * 16px) / var(--videos-per-row, 4));
+            width: auto;
+        }
+        #searchTab .channel-search-results .video-item .video-thumbnail {
             height: auto;
             aspect-ratio: 16 / 9;
         }
@@ -1970,15 +1984,20 @@
         // ======================================================================
         function applyVideosPerRow() {
             const videosContainer = document.getElementById('channelVideosContainer');
-            if (!videosContainer) return;
+            const searchResultsContainer = document.getElementById('channelSearchResults');
 
             // Read setting from localStorage (default 4)
             const setting = JSON.parse(localStorage.getItem('videosPerRow') || '{}');
             let perRow = parseInt(setting.value, 10);
             if (isNaN(perRow) || perRow < 3 || perRow > 7) perRow = 4;
 
-            // Set CSS custom property on the container
-            videosContainer.style.setProperty('--videos-per-row', perRow);
+            // Set CSS custom property on the containers
+            if (videosContainer) {
+                videosContainer.style.setProperty('--videos-per-row', perRow);
+            }
+            if (searchResultsContainer) {
+                searchResultsContainer.style.setProperty('--videos-per-row', perRow);
+            }
         }
 
         // Watch for changes to the setting from other tabs
@@ -4301,6 +4320,7 @@
                         });
 
                         channelSearchResults.appendChild(fragment);
+                        applyVideosPerRow();
                     })
                     .catch(() => {
                         channelSearchResults.innerHTML = '<div class="channel-search-no-results">Search failed.</div>';
