@@ -5713,6 +5713,50 @@
             }
         })();
 
+
+        (function () {
+            let raf = 0;
+        
+            function syncRetroTrayHeight() {
+                cancelAnimationFrame(raf);
+                raf = requestAnimationFrame(() => {
+                    const tray = document.querySelector('html.retro-theme .retro-playlist-tray');
+                    if (!tray) return;
+        
+                    // Target the video wrapper (which includes the controls)
+                    const player = document.querySelector('.video-wrapper .fluid_video_wrapper') || 
+                                   document.querySelector('.video-wrapper video');
+                    if (!player) return;
+        
+                    // getBoundingClientRect() returns actual CSS pixels and is 100% immune to zoom scaling issues.
+                    const playerBottom = player.getBoundingClientRect().bottom;
+                    const trayTop = tray.getBoundingClientRect().top;
+                    
+                    // Calculate how much space is between the top of the tray and the bottom of the player
+                    const h = Math.max(120, Math.round(playerBottom - trayTop));
+        
+                    // Apply the height to the CSS variable
+                    tray.style.setProperty('--retro-tray-height', h + 'px');
+                });
+            }
+        
+            // Trigger on window resize & zoom
+            window.addEventListener('resize', syncRetroTrayHeight);
+            if (window.visualViewport) {
+                window.visualViewport.addEventListener('resize', syncRetroTrayHeight);
+            }
+        
+            // Observe the player and sidebar for any layout shifts (e.g. loading video, fonts)
+            const player = document.querySelector('.video-wrapper .fluid_video_wrapper');
+            const trayHost = document.querySelector('html.retro-theme .suggestions-wrapper');
+            
+            if (player) new ResizeObserver(syncRetroTrayHeight).observe(player);
+            if (trayHost) new ResizeObserver(syncRetroTrayHeight).observe(trayHost);
+        
+            window.addEventListener('load', syncRetroTrayHeight);
+            syncRetroTrayHeight();
+        })();
+
         // ==============================
         // Apply Title Color Scheme Preference (Blue Text)
         // ==============================

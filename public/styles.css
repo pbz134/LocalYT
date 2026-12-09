@@ -43,9 +43,7 @@ body {
     position: fixed;
     top: 0;
     width: 100%;
-    box-sizing: border-box; /* width: 100% must INCLUDE the 20px side padding,
-                               otherwise the fixed header is 40px wider than
-                               the viewport (100% + 40px under content-box) */
+    box-sizing: border-box; 
     z-index: 1000;
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
@@ -72,12 +70,12 @@ body {
     padding: 5px 70px 5px 15px;
     font-size: 16px;
     border: 2px solid #444;
-    border-right: none; /* Removes the double border issue */
+    border-right: none;
     background-color: var(--input-bg-color);
     color: #fff;
     box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2);
     transition: border-color 0.3s ease;
-    box-sizing: border-box; /* Ensures precise height calculation */
+    box-sizing: border-box;
 }
 
 .top-bar input:focus {
@@ -220,9 +218,7 @@ body {
     padding: 0px;
     border-radius: 0;
     width: 360px;
-    flex-shrink: 1; /* was 0: with the 70% video column this row is 7px wider
-                       than its container, causing a page-level horizontal
-                       scrollbar; letting the sidebar shrink absorbs it */
+    flex-shrink: 1; 
     min-width: 0;
     margin-left: 10px;
 }
@@ -359,7 +355,7 @@ body {
 }
 
 .index-page .video-length {
-    right: 5px; /* move it a bit to the right */
+    right: 5px; 
 }
 .like-dislike-container {
     display: flex;
@@ -455,10 +451,10 @@ img.search-icon {
     position: absolute;
     right: 0;
     top: 0;
-    bottom: 0; /* Forces it to match the input's exact height */
+    bottom: 0; 
     width: 60px;
     background-color: var(--secondary-bg-color);
-    border: 2px solid #444; /* Applies a full border to complete the outline */
+    border: 2px solid #444; 
     box-sizing: border-box;
     z-index: 1;
     pointer-events: none;
@@ -477,18 +473,12 @@ img.search-icon {
 /* --- Logo Container Logic --- */
 #mainLogo {
     display: block;
-    /* Ensure no extra margins break the inline look */
     margin: 0; 
 }
 
 #logo-version {
-    /* Prevents the version text from wrapping to the next line on small screens */
     white-space: nowrap;
-    
-    /* Aligns text vertically with the logo image */
     line-height: 1;
-    
-    /* Cursor pointer so it looks clickable like the logo */
     cursor: pointer;
 }
 /* --- End Logo Container Logic --- */
@@ -601,7 +591,7 @@ img.search-icon {
         .touch-device .search-result-item .video-info {
             margin-left: 0 !important;
             margin-top: 0 !important;
-            padding: 0 !important; /* Strips all padding so children align perfectly */
+            padding: 0 !important; 
             width: 100% !important;
             box-sizing: border-box !important;
         }
@@ -1184,7 +1174,6 @@ img.search-icon {
 
 /* ==============================================
    TOUCH DEVICE - MOBILE SEARCH OVERLAY
-   (Used by video.html & available for channel.html)
    ============================================== */
 
 .mobile-search-overlay {
@@ -1413,8 +1402,7 @@ html.retro-theme #likeBarClassicWrapper {
 html.retro-theme .view-count-classic {
     margin-right: 0 !important;
     position: relative;
-    left: 5px; /* shift right so its right edge lines up with the end of
-                   the dislike count (which sits in a translateX(20px) row) */
+    left: 5px; 
 }
 
 html.retro-theme .like-dislike-icons img {
@@ -1466,7 +1454,6 @@ html.retro-theme .retro-tab {
     cursor: pointer !important;
     position: relative !important;
     outline: none !important;
-    /* no transition: hover color must switch instantly, no fade */
 }
 
 html.retro-theme .retro-tab:hover,
@@ -1482,7 +1469,6 @@ html.retro-theme .retro-tab::after {
     bottom: -1px !important;
     height: 4px !important;
     background-color: transparent !important;
-    /* no transition: the red underline must appear/disappear instantly, no fade */
 }
 
 html.retro-theme .retro-tab:hover::after,
@@ -1497,11 +1483,6 @@ html.retro-theme .retro-tab-viewport {
 
 /* ============================================================
    GLOBAL: no horizontal page scrollbar (all themes, all pages)
-   Root-level clipping discards any residual page-level
-   horizontal overflow (e.g. elements sized against 100vw under
-   Firefox's classic scrollbars). Safe for position: sticky,
-   since the root element is already the page's scroll
-   container.
    ============================================================ */
 html {
     overflow-x: hidden !important;
@@ -1521,15 +1502,12 @@ html.retro-theme .retro-tab-pane {
     padding: 10px 0 !important;
 }
 
-/* Share and Add to panes: keep content clear of the outer dividers on both sides
-   (pane-about relies on the per-element left:15px shifts instead) */
 html.retro-theme #pane-share,
 html.retro-theme #pane-save {
     padding-left: 15px !important;
     padding-right: 15px !important;
 }
 
-/* No-comments message: same 15px inset as the other retro elements */
 html.retro-theme .no-comments {
     position: relative;
     left: 15px;
@@ -1687,8 +1665,7 @@ html.retro-theme .channel-right #likeDislikeContainer {
 html.retro-theme #likeBarClassicWrapper {
     position: absolute !important;
     bottom: 30px !important;
-    right: 15px !important; /* aligned so the bar's right end lines up with
-                               the end of the dislike count */
+    right: 15px !important; 
     top: auto !important;
     width: 180px !important;
 }
@@ -1717,7 +1694,6 @@ html.retro-theme .retro-action-btn {
     transition: color 0.15s ease;
 }
 
-/* No hover color change on Like/Dislike buttons - text keeps its base color */
 html.retro-theme .retro-action-btn > img,
 html.retro-theme .retro-action-btn > svg {
     width: 18px;
@@ -1728,7 +1704,6 @@ html.retro-theme .retro-action-btn > svg {
     transition: filter 0.15s ease;
 }
 
-/* Hover: icons only get a bit darker (no green/red tint) */
 html.retro-theme .retro-action-btn:hover > img,
 html.retro-theme .retro-action-btn:hover > svg,
 html.retro-theme .retro-action-btn.like-btn:not(:has(img)):hover::before,
@@ -1873,19 +1848,11 @@ html.retro-theme .video-player-container {
     padding-left: 16px !important;
 }
 
-/* Retro: recommendation sidebar sits flush against the player and has no
-   box background of its own. The extra "body" type is required: the classic
-   layout CSS injected at runtime uses body.classic-layout-active
-   .suggestions-wrapper (equal class count, but injected AFTER styles.css,
-   so it would win a tie) and the injected Light Mode override forces #fff. */
 html.retro-theme body .suggestions-wrapper {
     margin-left: 0 !important;
     background-color: transparent !important;
 }
 
-/* Retro + Light Mode: the injected Light Mode override paints every
-   .suggestion-item white — flatten them so the sidebar looks like it does
-   in Dark Mode (transparent cards on the page background) */
 html.retro-theme body.light-mode .suggestion-item {
     background-color: transparent !important;
 }
@@ -1893,14 +1860,11 @@ html.retro-theme body.light-mode .suggestion-item:hover {
     background-color: transparent !important;
 }
 
-/* ...but keep the "now playing" highlight (#999, same as the Light Mode
-   override and video.html's classic Light Mode rules) ... */
 html.retro-theme body.light-mode .suggestion-item.current-video-item,
 html.retro-theme body.light-mode .suggestion-item.current-video-item:hover {
     background-color: #999 !important;
 }
 
-/* ...and the retro playlist tray's own hover/current colors */
 html.retro-theme body.light-mode .retro-playlist-tray > .suggestion-item:hover {
     background-color: #333 !important;
 }
@@ -1924,9 +1888,6 @@ html.retro-theme .comment-item,
 html.retro-theme .comment-container {
     position: relative;
     left: 15px;
-    /* the 15px left shift makes the full-width box reach 15px PAST the
-       right divider; pulling the box back keeps the text clear of it,
-       with a 15px gap matching the left side */
     margin-right: 30px;
 }
 
@@ -1988,9 +1949,6 @@ html.retro-theme .description-toggle {
     color: #aaa !important;
 }
 
-/* Retro "Show more/less" hover: classic beveled 3D button around the TEXT only
-   (.description-toggle-text, created by the retro layout script).
-   The container keeps its full width, so the divider lines on both sides stay visible. */
 html.retro-theme .description-toggle-text {
     display: inline-block;
     padding: 4px 15px;
@@ -1998,8 +1956,6 @@ html.retro-theme .description-toggle-text {
     border-radius: 4px;
 }
 
-/* Keep the container itself free of any hover background (same padding as resting
-   state - the text span has the same height in both, so nothing shifts) */
 html.retro-theme .description-toggle:hover,
 html.retro-theme .description-toggle:active,
 html.retro-theme .description-toggle:focus {
@@ -2012,7 +1968,6 @@ html.retro-theme .description-toggle:focus {
     width: 60% !important;
 }
 
-/* Light Mode: bevel as in the reference screenshot */
 html.retro-theme body.light-mode .description-toggle:hover .description-toggle-text,
 html.retro-theme body.light-mode .description-toggle:focus .description-toggle-text {
     background: linear-gradient(to bottom, #fcfcfc 0%, #ececec 100%);
@@ -2031,7 +1986,6 @@ html.retro-theme body.light-mode .description-toggle:active .description-toggle-
     box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.15);
 }
 
-/* Dark Mode: same bevel in dark colors */
 html.retro-theme body:not(.light-mode) .description-toggle:hover .description-toggle-text,
 html.retro-theme body:not(.light-mode) .description-toggle:focus .description-toggle-text {
     background: linear-gradient(to bottom, #3a3a3a 0%, #2f2f2f 100%);
@@ -2090,7 +2044,6 @@ html.retro-theme .video-description.collapsed {
 html.retro-theme .comments-count {
     position: relative;
     left: 15px;
-    /* compensate the 15px shift so the gap to #commentsTotalAmount keeps its 4px visual space */
     margin-right: 19px !important;
 }
 
@@ -2172,15 +2125,8 @@ html.retro-theme .current-video-title {
 
 /* ============================================================
    RETRO THEME - PLAYLIST MANAGER (2013 watch7 playlist bar)
-   Built by applyRetroPlaylistManager() in video.html:
-   .watch7-playlist-bar  = dark full-width strip above the player
-   .retro-playlist       = sidebar section that becomes the "tray"
    ============================================================ */
 
-/* --- The bar: a block-level sibling of .video-player-container. Its margins
-   and the player/sidebar split are set by JS (--retro-pl-split / -gap), so
-   the background covers exactly the player + sidebar row below it.
-   Inner insets are made by the child elements, not by padding. --- */
 html.retro-theme .watch7-playlist-bar {
     display: flex;
     align-items: center;
@@ -2199,7 +2145,6 @@ html.retro-theme .watch7-playlist-bar {
     color: #fff;
 }
 
-/* Left: playlist title (links to the playlist page) + "by <channel>" */
 html.retro-theme .watch7-playlist-bar-left {
     flex: 0 1 var(--retro-pl-split, 73%);
     min-width: 0;
@@ -2235,7 +2180,6 @@ html.retro-theme .watch7-playlist-bar .stat.attribution {
     text-transform: none;
 }
 
-/* Right: starts where the sidebar starts (player width + its 16px gap) */
 html.retro-theme .retro-playlist-bar-right {
     flex: 1 1 auto;
     min-width: 0;
@@ -2287,8 +2231,6 @@ html.retro-theme .retro-pl-btn svg {
     fill: currentColor;
 }
 
-/* Previous / next stay grey like the 2013 sprite icons; they only
-   brighten on hover while enabled */
 html.retro-theme .retro-pl-btn:not(:disabled):hover {
     color: #ccc;
 }
@@ -2297,7 +2239,6 @@ html.retro-theme .retro-pl-btn:disabled {
     cursor: default;
 }
 
-/* Autoplay: grey loop icon when off, white when on (2013 toggled button) */
 html.retro-theme .retro-pl-autoplay {
     width: 26px;
     height: 17px;
@@ -2308,7 +2249,6 @@ html.retro-theme .retro-pl-autoplay.on {
     color: #fff;
 }
 
-/* --- Tray: the sidebar playlist list --- */
 html.retro-theme .retro-playlist {
     margin: 0 !important;
     padding: 0 !important;
@@ -2316,16 +2256,18 @@ html.retro-theme .retro-playlist {
     background-color: #2b2b2b !important;
 }
 
-/* The in-sidebar header (name + "View Full Playlist") and the autoplay row
-   are replaced by the bar; their links/state live on there */
 html.retro-theme .retro-playlist .playlist-section-header,
 html.retro-theme .sidebar-autoplay-toggle.retro-pl-replaced {
     display: none !important;
 }
 
+/* The tray height is measured at runtime by video.html and written to
+   --retro-tray-height so the list ends exactly where the video ends
+   (zoom-safe: no 100vw / fixed-px arithmetic). The 460px value is only
+   the pre-measurement fallback. */
 html.retro-theme .retro-playlist-tray {
     counter-reset: retro-pl-index;
-    max-height: 460px;
+    max-height: var(--retro-tray-height, 460px);
     padding: 0 !important;
     background-color: #2b2b2b !important;
     scrollbar-width: thin;
@@ -2344,8 +2286,6 @@ html.retro-theme .retro-playlist-tray::-webkit-scrollbar-thumb {
     background: #555;
 }
 
-/* One row = 75px: 17px / 41px thumbnail / 17px, thumbnail 73px wide
-   starting 40px from the left edge (the ▶ marker sits in that gutter) */
 html.retro-theme .retro-playlist-tray > .suggestion-item {
     counter-increment: retro-pl-index;
     position: relative;
@@ -2368,7 +2308,6 @@ html.retro-theme .retro-playlist-tray > .suggestion-item.current-video-item:hove
     background-color: #4f4f4f !important;
 }
 
-/* ▶ marker left of the playing row */
 html.retro-theme .retro-playlist-tray > .suggestion-item.current-video-item::before {
     content: '';
     position: absolute;
@@ -2403,7 +2342,6 @@ html.retro-theme .retro-playlist-tray .thumbnail-container img.video-thumbnail {
     object-fit: cover;
 }
 
-/* 2013 tray rows show title + author only */
 html.retro-theme .retro-playlist-tray .video-length,
 html.retro-theme .retro-playlist-tray .view-count {
     display: none !important;
@@ -2453,12 +2391,10 @@ html.retro-theme .retro-playlist-tray .suggestion-channel {
     text-overflow: ellipsis;
 }
 
-/* "by " comes from JS so it follows the page language (--retro-by) */
 html.retro-theme .retro-playlist-tray .suggestion-channel::before {
     content: var(--retro-by, 'by ');
 }
 
-/* --- Sidebar rows around the playlist --- */
 html.retro-theme .sidebar-autoplay-toggle {
     height: 37px;
     box-sizing: border-box;
@@ -2509,7 +2445,6 @@ html.retro-theme .sidebar-autoplay-toggle #sidebarAutoplayCheckbox:checked {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 15'%3E%3Cpath fill='%23ffffff' d='M5 6.5C5 4.6 6.6 3 8.5 3H16V.8L21.5 4.5 16 8.2V6H8.5c-.7 0-1.3.4-1.5 1zM19 8.5c0 1.9-1.6 3.5-3.5 3.5H8v2.2L2.5 10.5 8 6.8V9h7.5c.7 0 1.3-.4 1.5-1z'/%3E%3C/svg%3E");
 }
 
-/* Filter buttons: 2013 beveled grey buttons instead of modern pills */
 html.retro-theme .sidebar-filter-buttons {
     gap: 4px !important;
     padding: 5px 10px 5px 10px !important;
@@ -2545,7 +2480,6 @@ html.retro-theme .filter-button.active:hover {
     color: #111 !important;
 }
 
-/* Dark mode: same buttons in the dark bevel used by the other retro controls */
 html.retro-theme body:not(.light-mode) .filter-button {
     border-color: #555 !important;
     background: linear-gradient(to bottom, #3a3a3a 0%, #2f2f2f 100%) !important;
