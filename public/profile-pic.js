@@ -310,9 +310,26 @@
         const targetColor = isLight ? '#333333' : '#ffffff';
         if (logo.dataset.currentLogoColor === targetColor) return;
 
-        fetch('LocalYT-Rev-Files/Logo.svg')
-            .then(response => response.text())
+        // Remember the working src so the logo never ends up blank
+        if (!logo.dataset.originalSrc) logo.dataset.originalSrc = logo.src;
+        const restoreOriginalLogo = () => {
+            if (logo.dataset.originalSrc && logo.src !== logo.dataset.originalSrc) {
+                logo.src = logo.dataset.originalSrc;
+            }
+        };
+
+        fetch('/LocalYT-Rev-Files/Logo.svg')
+            .then(response => {
+                // fetch() does NOT reject on HTTP errors — 404/redirect pages would
+                // otherwise get base64-encoded as an SVG and blank out the logo
+                if (!response.ok) throw new Error('Logo.svg HTTP ' + response.status);
+                return response.text();
+            })
             .then(svgText => {
+                // Only swap the src if we really got an SVG back
+                if (!svgText || svgText.indexOf('<svg') === -1) {
+                    throw new Error('Logo.svg request did not return SVG content');
+                }
                 const protectedSvg = svgText.replace(
                     /(<g clip-path="url\(#clip1_2733_1405\)">[\s\S]*?<\/g>)/,
                     (match) => match.replace(/fill="white"/g, 'fill="KEEP_WHITE"')
@@ -320,11 +337,17 @@
                 let modifiedSvg = protectedSvg.replace(/fill="white"/g, `fill="${targetColor}"`);
                 modifiedSvg = modifiedSvg.replace(/fill="KEEP_WHITE"/g, 'fill="white"');
                 const base64Svg = btoa(unescape(encodeURIComponent(modifiedSvg)));
+                // If the data URI fails to decode, fall back to the original file
+                logo.addEventListener('error', restoreOriginalLogo);
                 logo.src = `data:image/svg+xml;base64,${base64Svg}`;
                 logo.dataset.currentLogoColor = targetColor;
             })
             .then(() => applyChristmasHat())
-            .catch(err => console.error('Failed to load SVG for coloring:', err));
+            .catch(err => {
+                console.warn('Logo coloring skipped, keeping original logo:', err);
+                restoreOriginalLogo();
+                applyChristmasHat();
+            });
     }
 
     function applyChristmasHat() {
@@ -503,6 +526,26 @@
             .toggle-slider { background-color: #ccc !important; }
             .toggle-switch input:checked + .toggle-slider { background-color: #2196F3 !important; }
             .toggle-slider:before { background-color: #fff !important; }
+
+            /* --- Settings: Algorithm Preferences (Light Mode) --- */
+            #algoPrefsHeading, .account-section h2 { color: #000 !important; }
+            .account-section h3 { color: #0f0f0f !important; }
+            /* Keep the red "Delete Account" heading red (inline style via HTML or JS) */
+            .account-section h3[style*="ff4444"], .account-section h3[style*="rgb(255, 68, 68)"] { color: #ff4444 !important; }
+            .account-section p[style*="color"], .delete-account-form p { color: #555 !important; }
+            .pref-tag { color: #333 !important; }
+            .pref-value {
+                background-color: #fff !important;
+                border-color: #ccc !important;
+                color: #000 !important;
+            }
+            .pref-value:focus { border-color: #2196F3 !important; }
+            .pref-item { border-bottom-color: #e0e0e0 !important; }
+            .btn-remove { color: #888 !important; }
+            .btn-remove:hover { color: #cc0000 !important; }
+            .pref-list-container { border-color: #d0d0d0 !important; }
+            .delete-account-form { background-color: #fdecec !important; border-color: #e0b4b4 !important; }
+            .delete-account-form p { color: #333 !important; }
         `;
 
         // Retro Theme: restore the classic light look in Light Mode
@@ -1773,7 +1816,10 @@
         styleEl.id = 'lyt-retro-topbar-style';
     styleEl.textContent = `
         .top-bar {
-            position: static !important;
+            /* relative (not static): keeps the in-flow retro layout, but lets
+               z-index apply again so the fixed settings sidebar (z-index 1,
+               opaque background) can never paint over the logo / top bar */
+            position: relative !important;
         }
         .user-actions {
             position: relative !important;
