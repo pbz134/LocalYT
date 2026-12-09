@@ -714,12 +714,26 @@ async function loadPlaylists() {
             const titleGroup = document.createElement('div');
             titleGroup.className = 'playlist-title-group';
             
-            const countText = videos.length === 1 ? ('1 ' + getLang('video', 'Video')) : (videos.length + ' ' + getLang('videos', 'Videos'));
-            titleGroup.innerHTML = `<span class="playlist-title">${escapeHtml(name)}</span><span class="playlist-video-count">${countText}</span>`;
-            
+            // Build the header from elements so the count/duration can be updated
+            // in place after a video is removed (no full reload of the page).
+            const titleSpan = document.createElement('span');
+            titleSpan.className = 'playlist-title';
+            titleSpan.textContent = name;
+
+            const countSpan = document.createElement('span');
+            countSpan.className = 'playlist-video-count';
+
             const durationSpan = document.createElement('span');
             durationSpan.className = 'playlist-total-duration';
-            titleGroup.appendChild(durationSpan);
+
+            function updateCount(n) {
+                countSpan.textContent = n === 1
+                    ? '1 ' + getLang('video', 'Video')
+                    : n + ' ' + getLang('videos', 'Videos');
+            }
+            updateCount(videos.length);
+
+            titleGroup.append(titleSpan, countSpan, durationSpan);
 
             // Action Buttons Wrapper
             const actionsDiv = document.createElement('div');
@@ -819,24 +833,56 @@ async function loadPlaylists() {
                     setupChannelLinkEvents(item.querySelector('.channel-pic-link'), channel);
                     setupChannelLinkEvents(item.querySelector('.channel-name'), channel);
 
-                    item.querySelector('.remove-video-btn').addEventListener('click', async (e) => {
-                        e.stopPropagation();
-                        const res = await fetch('/remove-from-playlist', {
-                            method: 'POST',
-                            headers: {'Content-Type': 'application/json'},
-                            body: JSON.stringify({playlist: name, video: video.path})
-                        });
-                        if(res.ok) { item.style.opacity='0'; setTimeout(loadPlaylists, 300); }
-                    });
-
                     // --- METADATA FROM CACHE (no network requests) ---
+                    // Remember this item's own duration so we can subtract it later.
+                    let itemSeconds = 0;
                     const cached = MetadataCache.getVideo(video.path);
                     if (cached && cached.videoLength) {
                         const len = cached.videoLength;
                         item.querySelector('.video-length').textContent = len;
-                        currentTotalSecs += parseDurationString(len.trim());
+                        itemSeconds = parseDurationString(len.trim());
+                        currentTotalSecs += itemSeconds;
                         durationSpan.textContent = `• ${getLang('Total duration', 'Gesamtdauer')}: ${formatTotalDuration(currentTotalSecs)}`;
                     }
+
+                    item.querySelector('.remove-video-btn').addEventListener('click', async (e) => {
+                        e.stopPropagation();
+                        try {
+                            const res = await fetch('/remove-from-playlist', {
+                                method: 'POST',
+                                headers: {'Content-Type': 'application/json'},
+                                body: JSON.stringify({ playlist: name, video: video.path })
+                            });
+                            if (!res.ok) return;
+
+                            // Fade out, then remove only this node (no full reload).
+                            item.style.transition = 'opacity 0.3s';
+                            item.style.opacity = '0';
+
+                            setTimeout(() => {
+                                item.remove();
+
+                                currentTotalSecs -= itemSeconds;
+                                const remaining = grid.querySelectorAll('.playlist-video-item').length;
+
+                                updateCount(remaining);
+                                durationSpan.textContent = remaining > 0
+                                    ? `• ${getLang('Total duration', 'Gesamtdauer')}: ${formatTotalDuration(Math.max(0, currentTotalSecs))}`
+                                    : '';
+
+                                if (remaining === 0) {
+                                    // Playlist is now empty — drop the horizontal strip,
+                                    // leaving the header row (with "0 videos").
+                                    scrollWrapper.remove();
+                                } else {
+                                    // scrollWidth changed, so recalc arrow visibility.
+                                    requestAnimationFrame(() => updateArrowVisibility(scrollWrapper));
+                                }
+                            }, 300);
+                        } catch (err) {
+                            console.error(err);
+                        }
+                    });
                 });
 
                 scrollWrapper.append(arrowLeft, grid, arrowRight);
