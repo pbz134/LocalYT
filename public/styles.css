@@ -1873,6 +1873,42 @@ html.retro-theme .video-player-container {
     padding-left: 16px !important;
 }
 
+/* Retro: recommendation sidebar sits flush against the player and has no
+   box background of its own. The extra "body" type is required: the classic
+   layout CSS injected at runtime uses body.classic-layout-active
+   .suggestions-wrapper (equal class count, but injected AFTER styles.css,
+   so it would win a tie) and the injected Light Mode override forces #fff. */
+html.retro-theme body .suggestions-wrapper {
+    margin-left: 0 !important;
+    background-color: transparent !important;
+}
+
+/* Retro + Light Mode: the injected Light Mode override paints every
+   .suggestion-item white — flatten them so the sidebar looks like it does
+   in Dark Mode (transparent cards on the page background) */
+html.retro-theme body.light-mode .suggestion-item {
+    background-color: transparent !important;
+}
+html.retro-theme body.light-mode .suggestion-item:hover {
+    background-color: transparent !important;
+}
+
+/* ...but keep the "now playing" highlight (#999, same as the Light Mode
+   override and video.html's classic Light Mode rules) ... */
+html.retro-theme body.light-mode .suggestion-item.current-video-item,
+html.retro-theme body.light-mode .suggestion-item.current-video-item:hover {
+    background-color: #999 !important;
+}
+
+/* ...and the retro playlist tray's own hover/current colors */
+html.retro-theme body.light-mode .retro-playlist-tray > .suggestion-item:hover {
+    background-color: #333 !important;
+}
+html.retro-theme body.light-mode .retro-playlist-tray > .suggestion-item.current-video-item,
+html.retro-theme body.light-mode .retro-playlist-tray > .suggestion-item.current-video-item:hover {
+    background-color: #4f4f4f !important;
+}
+
 html.retro-theme .channel-left {
     position: relative;
     left: 15px;
@@ -2476,7 +2512,7 @@ html.retro-theme .sidebar-autoplay-toggle #sidebarAutoplayCheckbox:checked {
 /* Filter buttons: 2013 beveled grey buttons instead of modern pills */
 html.retro-theme .sidebar-filter-buttons {
     gap: 4px !important;
-    padding: 5px 10px 5px 0 !important;
+    padding: 5px 10px 5px 10px !important;
 }
 
 html.retro-theme .filter-button {
