@@ -773,7 +773,7 @@ img.search-icon {
         }
 
 /* ==============================================
-   TOUCH DEVICE — CHANNEL PAGE STYLES
+   TOUCH DEVICE - CHANNEL PAGE STYLES
    ============================================== */
 
 /* --- Channel Top & Content Sections --- */
@@ -832,7 +832,7 @@ img.search-icon {
     font-size: 11px !important;
 }
 
-/* --- Tabs — horizontal scroll --- */
+/* --- Tabs - horizontal scroll --- */
 .touch-device .tabs {
     overflow-x: auto !important;
     overflow-y: hidden !important;
@@ -854,7 +854,7 @@ img.search-icon {
     font-size: 13px !important;
 }
 
-/* Tab search bar — narrower on mobile */
+/* Tab search bar - narrower on mobile */
 .touch-device .tab-search-bar.active {
     width: 130px !important;
 }
@@ -864,13 +864,13 @@ img.search-icon {
     padding: 8px 10px !important;
 }
 
-/* --- Tab Content — uniform padding --- */
+/* --- Tab Content - uniform padding --- */
 .touch-device .tab-content {
     padding: 15px 0 !important;
 }
 
 /* ==============================================
-   TOUCH DEVICE — HOME TAB
+   TOUCH DEVICE - HOME TAB
    ============================================== */
 
 .touch-device .home-preview-section {
@@ -920,7 +920,7 @@ img.search-icon {
     box-sizing: border-box !important;
 }
 
-/* Home row wrappers — wrap into a nice 2-col grid */
+/* Home row wrappers - wrap into a nice 2-col grid */
 .touch-device .home-row-wrapper {
     flex-wrap: wrap !important;
     gap: 12px !important;
@@ -940,7 +940,7 @@ img.search-icon {
     aspect-ratio: 16 / 9 !important;
 }
 
-/* Playlist items in home row — full width */
+/* Playlist items in home row - full width */
 .touch-device .home-row-wrapper .playlist-item {
     flex: 0 0 100% !important;
     max-width: 100% !important;
@@ -952,7 +952,7 @@ img.search-icon {
 }
 
 /* ==============================================
-   TOUCH DEVICE — VIDEOS TAB
+   TOUCH DEVICE - VIDEOS TAB
    ============================================== */
 
 /* Override .container grid so channel-videos controls its own layout */
@@ -962,7 +962,7 @@ img.search-icon {
     max-width: 100% !important;
 }
 
-/* Sort / View toggles — compact */
+/* Sort / View toggles - compact */
 .touch-device .sort-options {
     margin: 0 12px !important;
     margin-bottom: -35px !important;
@@ -984,7 +984,7 @@ img.search-icon {
     right: 0 !important;
 }
 
-/* Video grid — 2 columns on phones, expanding on larger screens */
+/* Video grid - 2 columns on phones, expanding on larger screens */
 .touch-device .channel-videos {
     display: grid !important;
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)) !important;
@@ -1019,7 +1019,7 @@ img.search-icon {
     right: 2px !important;
 }
 
-/* List view — keep horizontal card but smaller thumbnail */
+/* List view - keep horizontal card but smaller thumbnail */
 .touch-device .channel-videos.list-view {
     display: flex !important;
     flex-direction: column !important;
@@ -1055,7 +1055,7 @@ img.search-icon {
 }
 
 /* ==============================================
-   TOUCH DEVICE — PLAYLISTS TAB
+   TOUCH DEVICE - PLAYLISTS TAB
    ============================================== */
 
 .touch-device .playlists-container {
@@ -1086,7 +1086,7 @@ img.search-icon {
 }
 
 /* ==============================================
-   TOUCH DEVICE — ABOUT TAB
+   TOUCH DEVICE - ABOUT TAB
    ============================================== */
 
 .touch-device .about-container {
@@ -1103,7 +1103,7 @@ img.search-icon {
 }
 
 /* ==============================================
-   TOUCH DEVICE — POSTS TAB
+   TOUCH DEVICE - POSTS TAB
    ============================================== */
 
 .touch-device .posts-container {
@@ -1132,7 +1132,7 @@ img.search-icon {
 }
 
 /* ==============================================
-   TOUCH DEVICE — CHANNEL SEARCH TAB
+   TOUCH DEVICE - CHANNEL SEARCH TAB
    ============================================== */
 
 .touch-device .channel-search-results {
@@ -1163,7 +1163,7 @@ img.search-icon {
 }
 
 /* ==============================================
-   TOUCH DEVICE — LEGACY / CLASSIC CHANNEL MODE
+   TOUCH DEVICE - LEGACY / CLASSIC CHANNEL MODE
    ============================================== */
 
 .touch-device.legacy-channel .channel-pic {
@@ -1183,7 +1183,7 @@ img.search-icon {
 }
 
 /* ==============================================
-   TOUCH DEVICE — MOBILE SEARCH OVERLAY
+   TOUCH DEVICE - MOBILE SEARCH OVERLAY
    (Used by video.html & available for channel.html)
    ============================================== */
 
@@ -1249,7 +1249,7 @@ img.search-icon {
 }
 
 /* ==============================================
-   TOUCH DEVICE — FANCY ENHANCEMENTS
+   TOUCH DEVICE - FANCY ENHANCEMENTS
    ============================================== */
 
 /* Subtle card-like video items with gentle shadow */
@@ -1284,7 +1284,7 @@ img.search-icon {
     overflow: hidden !important;
 }
 
-/* Home tab video items — card style */
+/* Home tab video items - card style */
 .touch-device .home-row-wrapper .video-item {
     background: #1a1a1a !important;
     border-radius: 10px !important;
@@ -1302,7 +1302,7 @@ img.search-icon {
     overflow: hidden !important;
 }
 
-/* Home tab playlist items — card style */
+/* Home tab playlist items - card style */
 .touch-device .home-row-wrapper .playlist-item {
     background: #1a1a1a !important;
     border-radius: 10px !important;
@@ -1310,24 +1310,24 @@ img.search-icon {
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35) !important;
 }
 
-/* Posts — card style */
+/* Posts - card style */
 .touch-device .post-item {
     border-radius: 12px !important;
     border: 1px solid #2a2a2a !important;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3) !important;
 }
 
-/* Channel header — pill-shaped subscribe button */
+/* Channel header - pill-shaped subscribe button */
 .touch-device .channel-header-right .subscribe-button {
     padding: 7px 16px !important;
 }
 
-/* Tab indicator — thicker & colorful for touch */
+/* Tab indicator - thicker & colorful for touch */
 .touch-device .tab.active {
     border-bottom: 3px solid #fff !important;
 }
 
-/* Sort & view dropdowns — rounded & elevated */
+/* Sort & view dropdowns - rounded & elevated */
 .touch-device .sort-dropdown-menu,
 .touch-device .view-dropdown-menu {
     border-radius: 10px !important;
@@ -1341,7 +1341,7 @@ img.search-icon {
     font-size: 14px !important;
 }
 
-/* About tab — card containers */
+/* About tab - card containers */
 .touch-device .about-description,
 .touch-device .about-stats {
     background: #1a1a1a !important;
@@ -1350,7 +1350,7 @@ img.search-icon {
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3) !important;
 }
 
-/* Share button — touch-friendly */
+/* Share button - touch-friendly */
 .touch-device .share-button {
     padding: 10px 0 !important;
 }
@@ -1361,7 +1361,7 @@ img.search-icon {
     transition: max-width 0.3s ease !important;
 }
 
-/* Video length badge — slightly larger & rounder for touch */
+/* Video length badge - slightly larger & rounder for touch */
 .touch-device .video-length {
     font-size: 11px !important;
     padding: 2px 5px !important;
@@ -1717,7 +1717,7 @@ html.retro-theme .retro-action-btn {
     transition: color 0.15s ease;
 }
 
-/* No hover color change on Like/Dislike buttons — text keeps its base color */
+/* No hover color change on Like/Dislike buttons - text keeps its base color */
 html.retro-theme .retro-action-btn > img,
 html.retro-theme .retro-action-btn > svg {
     width: 18px;
@@ -1963,7 +1963,7 @@ html.retro-theme .description-toggle-text {
 }
 
 /* Keep the container itself free of any hover background (same padding as resting
-   state — the text span has the same height in both, so nothing shifts) */
+   state - the text span has the same height in both, so nothing shifts) */
 html.retro-theme .description-toggle:hover,
 html.retro-theme .description-toggle:active,
 html.retro-theme .description-toggle:focus {
@@ -2132,4 +2132,415 @@ html.retro-theme .sub-count::before {
 html.retro-theme .current-video-title {
     margin-top: 16px !important;
     margin-bottom: 12px !important;
+}
+
+/* ============================================================
+   RETRO THEME - PLAYLIST MANAGER (2013 watch7 playlist bar)
+   Built by applyRetroPlaylistManager() in video.html:
+   .watch7-playlist-bar  = dark full-width strip above the player
+   .retro-playlist       = sidebar section that becomes the "tray"
+   ============================================================ */
+
+/* --- The bar: a block-level sibling of .video-player-container. Its margins
+   and the player/sidebar split are set by JS (--retro-pl-split / -gap), so
+   the background covers exactly the player + sidebar row below it.
+   Inner insets are made by the child elements, not by padding. --- */
+html.retro-theme .watch7-playlist-bar {
+    display: flex;
+    align-items: center;
+    width: auto;
+    max-width: none !important;
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    height: 37px;
+    background-color: #1b1b1b !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    font-family: Arial, Helvetica, sans-serif !important;
+    line-height: 1;
+    color: #fff;
+}
+
+/* Left: playlist title (links to the playlist page) + "by <channel>" */
+html.retro-theme .watch7-playlist-bar-left {
+    flex: 0 1 var(--retro-pl-split, 73%);
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    padding-left: 8px;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+html.retro-theme .watch7-playlist-bar .title {
+    font-family: Arial, Helvetica, sans-serif !important;
+    font-size: 15px !important;
+    font-weight: bold !important;
+    color: #fff !important;
+    text-decoration: none !important;
+    text-shadow: none !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+html.retro-theme .watch7-playlist-bar .title:hover {
+    text-decoration: underline !important;
+}
+
+html.retro-theme .watch7-playlist-bar .stat.attribution {
+    flex-shrink: 0;
+    margin-left: 8px;
+    font-size: 13px;
+    font-weight: normal;
+    color: #fff;
+    text-transform: none;
+}
+
+/* Right: starts where the sidebar starts (player width + its 16px gap) */
+html.retro-theme .retro-playlist-bar-right {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-left: var(--retro-pl-gap, 16px);
+    padding-right: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+html.retro-theme .watch7-playlist-bar-controls {
+    display: flex;
+    align-items: center;
+    padding-left: 5px;
+}
+
+html.retro-theme .watch7-playlist-index-and-length {
+    min-width: 36px;
+    padding: 0 3px;
+    text-align: center;
+    font-size: 12px;
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+}
+
+html.retro-theme .retro-pl-btn {
+    -webkit-appearance: none;
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 18px;
+    margin: 0;
+    padding: 0;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 2px;
+    box-shadow: none !important;
+    color: #707070;
+    cursor: pointer;
+    outline: none;
+}
+
+html.retro-theme .retro-pl-btn svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: currentColor;
+}
+
+/* Previous / next stay grey like the 2013 sprite icons; they only
+   brighten on hover while enabled */
+html.retro-theme .retro-pl-btn:not(:disabled):hover {
+    color: #ccc;
+}
+
+html.retro-theme .retro-pl-btn:disabled {
+    cursor: default;
+}
+
+/* Autoplay: grey loop icon when off, white when on (2013 toggled button) */
+html.retro-theme .retro-pl-autoplay {
+    width: 26px;
+    height: 17px;
+    flex-shrink: 0;
+}
+
+html.retro-theme .retro-pl-autoplay.on {
+    color: #fff;
+}
+
+/* --- Tray: the sidebar playlist list --- */
+html.retro-theme .retro-playlist {
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    background-color: #2b2b2b !important;
+}
+
+/* The in-sidebar header (name + "View Full Playlist") and the autoplay row
+   are replaced by the bar; their links/state live on there */
+html.retro-theme .retro-playlist .playlist-section-header,
+html.retro-theme .sidebar-autoplay-toggle.retro-pl-replaced {
+    display: none !important;
+}
+
+html.retro-theme .retro-playlist-tray {
+    counter-reset: retro-pl-index;
+    max-height: 460px;
+    padding: 0 !important;
+    background-color: #2b2b2b !important;
+    scrollbar-width: thin;
+    scrollbar-color: #555 #1b1b1b;
+}
+
+html.retro-theme .retro-playlist-tray::-webkit-scrollbar {
+    width: 9px;
+}
+
+html.retro-theme .retro-playlist-tray::-webkit-scrollbar-track {
+    background: #1b1b1b;
+}
+
+html.retro-theme .retro-playlist-tray::-webkit-scrollbar-thumb {
+    background: #555;
+}
+
+/* One row = 75px: 17px / 41px thumbnail / 17px, thumbnail 73px wide
+   starting 40px from the left edge (the ▶ marker sits in that gutter) */
+html.retro-theme .retro-playlist-tray > .suggestion-item {
+    counter-increment: retro-pl-index;
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    min-height: 75px;
+    box-sizing: border-box;
+    margin: 0 !important;
+    padding: 17px 10px 17px 40px;
+    border-bottom: 1px solid #393939 !important;
+    background-color: transparent !important;
+}
+
+html.retro-theme .retro-playlist-tray > .suggestion-item:hover {
+    background-color: #333 !important;
+}
+
+html.retro-theme .retro-playlist-tray > .suggestion-item.current-video-item,
+html.retro-theme .retro-playlist-tray > .suggestion-item.current-video-item:hover {
+    background-color: #4f4f4f !important;
+}
+
+/* ▶ marker left of the playing row */
+html.retro-theme .retro-playlist-tray > .suggestion-item.current-video-item::before {
+    content: '';
+    position: absolute;
+    left: 9px;
+    top: 50%;
+    margin-top: -6px;
+    width: 0;
+    height: 0;
+    border-left: 10px solid #fff;
+    border-top: 6px solid transparent;
+    border-bottom: 6px solid transparent;
+}
+
+html.retro-theme .retro-playlist-tray .thumbnail-container {
+    flex: 0 0 73px;
+    width: 73px;
+    height: 41px;
+    margin: 0 !important;
+    border-radius: 0 !important;
+}
+
+html.retro-theme .retro-playlist-tray .suggestion-item img,
+html.retro-theme .retro-playlist-tray .suggestion-item img.video-thumbnail,
+html.retro-theme .retro-playlist-tray .thumbnail-container img.video-thumbnail {
+    display: block;
+    width: 73px !important;
+    height: 41px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    object-fit: cover;
+}
+
+/* 2013 tray rows show title + author only */
+html.retro-theme .retro-playlist-tray .video-length,
+html.retro-theme .retro-playlist-tray .view-count {
+    display: none !important;
+}
+
+html.retro-theme .retro-playlist-tray .suggestion-info {
+    flex: 1 1 auto;
+    width: auto !important;
+    min-width: 0;
+    height: 41px;
+    margin: 0 0 0 10px !important;
+    padding: 0 !important;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+html.retro-theme .retro-playlist-tray .suggestion-title {
+    font-family: Arial, Helvetica, sans-serif !important;
+    font-size: 12px !important;
+    font-weight: normal !important;
+    line-height: 15px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    color: #fff !important;
+    text-shadow: 1px 1px 0 #000;
+    -webkit-line-clamp: 2;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+html.retro-theme .retro-playlist-tray .suggestion-title:hover {
+    text-decoration: underline;
+}
+
+html.retro-theme .retro-playlist-tray .suggestion-channel {
+    margin: auto 0 0 0 !important;
+    padding: 0 !important;
+    font-family: Arial, Helvetica, sans-serif !important;
+    font-size: 11px !important;
+    font-weight: normal !important;
+    line-height: 12px !important;
+    color: #666 !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* "by " comes from JS so it follows the page language (--retro-by) */
+html.retro-theme .retro-playlist-tray .suggestion-channel::before {
+    content: var(--retro-by, 'by ');
+}
+
+/* --- Sidebar rows around the playlist --- */
+html.retro-theme .sidebar-autoplay-toggle {
+    height: 37px;
+    box-sizing: border-box;
+    padding: 0 12px 0 8px !important;
+    background-color: #1b1b1b !important;
+}
+
+html.retro-theme .sidebar-autoplay-label {
+    padding-left: 0 !important;
+    font-family: Arial, Helvetica, sans-serif !important;
+    font-size: 13px !important;
+    font-weight: normal !important;
+    color: #fff !important;
+    text-transform: capitalize;
+}
+
+html.retro-theme .sidebar-autoplay-toggle .toggle-slider {
+    display: none !important;
+}
+
+html.retro-theme .sidebar-autoplay-toggle .toggle-switch {
+    display: inline-flex;
+    align-items: center;
+    width: 26px;
+    height: 17px;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+html.retro-theme .sidebar-autoplay-toggle #sidebarAutoplayCheckbox {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    position: static;
+    width: 26px;
+    height: 17px;
+    margin: 0 !important;
+    padding: 0 !important;
+    opacity: 1 !important;
+    cursor: pointer;
+    background: center / contain no-repeat
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 15'%3E%3Cpath fill='%23707070' d='M5 6.5C5 4.6 6.6 3 8.5 3H16V.8L21.5 4.5 16 8.2V6H8.5c-.7 0-1.3.4-1.5 1zM19 8.5c0 1.9-1.6 3.5-3.5 3.5H8v2.2L2.5 10.5 8 6.8V9h7.5c.7 0 1.3-.4 1.5-1z'/%3E%3C/svg%3E");
+    border: none !important;
+    outline: none;
+}
+
+html.retro-theme .sidebar-autoplay-toggle #sidebarAutoplayCheckbox:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 15'%3E%3Cpath fill='%23ffffff' d='M5 6.5C5 4.6 6.6 3 8.5 3H16V.8L21.5 4.5 16 8.2V6H8.5c-.7 0-1.3.4-1.5 1zM19 8.5c0 1.9-1.6 3.5-3.5 3.5H8v2.2L2.5 10.5 8 6.8V9h7.5c.7 0 1.3-.4 1.5-1z'/%3E%3C/svg%3E");
+}
+
+/* Filter buttons: 2013 beveled grey buttons instead of modern pills */
+html.retro-theme .sidebar-filter-buttons {
+    gap: 4px !important;
+    padding: 5px 10px 5px 0 !important;
+}
+
+html.retro-theme .filter-button {
+    height: 24px !important;
+    box-sizing: border-box;
+    padding: 0 9px !important;
+    font-family: Arial, Helvetica, sans-serif !important;
+    font-size: 11px !important;
+    font-weight: bold !important;
+    line-height: 1 !important;
+    border: 1px solid #c6c6c6 !important;
+    border-radius: 2px !important;
+    background: linear-gradient(to bottom, #f8f8f8 0%, #e6e6e6 100%) !important;
+    box-shadow: inset 0 1px 0 #fff, 0 1px 0 rgba(0, 0, 0, 0.05) !important;
+    color: #333 !important;
+    text-shadow: 0 1px 0 #fff !important;
+}
+
+html.retro-theme .filter-button:hover {
+    border-color: #999 !important;
+    background: linear-gradient(to bottom, #f4f4f4 0%, #dedede 100%) !important;
+    color: #111 !important;
+}
+
+html.retro-theme .filter-button.active,
+html.retro-theme .filter-button.active:hover {
+    border-color: #999 !important;
+    background: linear-gradient(to bottom, #dcdcdc 0%, #cfcfcf 100%) !important;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25) !important;
+    color: #111 !important;
+}
+
+/* Dark mode: same buttons in the dark bevel used by the other retro controls */
+html.retro-theme body:not(.light-mode) .filter-button {
+    border-color: #555 !important;
+    background: linear-gradient(to bottom, #3a3a3a 0%, #2f2f2f 100%) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+    color: #ccc !important;
+    text-shadow: none !important;
+}
+
+html.retro-theme body:not(.light-mode) .filter-button:hover {
+    border-color: #666 !important;
+    background: linear-gradient(to bottom, #444444 0%, #383838 100%) !important;
+    color: #fff !important;
+}
+
+html.retro-theme body:not(.light-mode) .filter-button.active,
+html.retro-theme body:not(.light-mode) .filter-button.active:hover {
+    border-color: #1c1c1c !important;
+    background: linear-gradient(to bottom, #222222 0%, #1c1c1c 100%) !important;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5) !important;
+    color: #fff !important;
+}
+
+html.retro-theme body.light-mode .sidebar-autoplay-toggle {
+    background-color: #f1f1f1 !important;
+    border-bottom: 1px solid #ccc !important;
+}
+
+html.retro-theme body.light-mode .sidebar-autoplay-label {
+    color: #333333 !important;
+}
+
+html.retro-theme body.light-mode .sidebar-autoplay-toggle #sidebarAutoplayCheckbox:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 15'%3E%3Cpath fill='%23333333' d='M5 6.5C5 4.6 6.6 3 8.5 3H16V.8L21.5 4.5 16 8.2V6H8.5c-.7 0-1.3.4-1.5 1zM19 8.5c0 1.9-1.6 3.5-3.5 3.5H8v2.2L2.5 10.5 8 6.8V9h7.5c.7 0 1.3-.4 1.5-1z'/%3E%3C/svg%3E");
 }
