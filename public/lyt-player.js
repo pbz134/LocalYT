@@ -1660,7 +1660,7 @@
                     }
                     
                     .lyt_volume_bar {
-                        width: calc(64px * var(--lyt-ui-scale));
+                        width: calc(60px * var(--lyt-ui-scale));
                         height: calc(4px * var(--lyt-ui-scale));
                         background: rgba(255,255,255,0.3);
                         cursor: pointer;
