@@ -268,7 +268,7 @@ function initSidebar() {
     }
 
     if (genreLabelEl) genreLabelEl.textContent = getLang('Topics', 'Themen');
-    if (editTopicsEl) editTopicsEl.lastChild.textContent = getLang('Edit Topics', 'Themen bearb.');
+    if (editTopicsEl) editTopicsEl.lastChild.textContent = getLang('Edit Topics', 'Themen bearbeiten');
 
     // 5. Load SVG icons setting from server or localStorage
     loadSidebarSvgIconSetting();
