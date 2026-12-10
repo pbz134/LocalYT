@@ -889,6 +889,8 @@
         
             this.dom.endGrid.innerHTML = html;
             this.dom.endScreen.classList.add('lyt_end_show');
+            // Black out the video behind the grid
+            this.video.style.backgroundColor = '#000000';
         
             // Staggered animation
             const items = this.dom.endGrid.querySelectorAll('.lyt_end_item');
@@ -903,6 +905,8 @@
 
         hideEndScreen() {
             this.dom.endScreen.classList.remove('lyt_end_show');
+            // Reset so the grid can be triggered again after a replay
+            this._endScreenShown = false;
         }
 
         // ----- Override ended event to handle endcards and grid -----
@@ -1253,7 +1257,8 @@
                     .lyt_end_screen {
                         position: absolute;
                         top: 0; left: 0; right: 0; bottom: 0;
-                        background: rgba(0, 0, 0, 0.85);
+                        /* Fully opaque so the frozen last video frame cannot bleed through */
+                        background: #000000;
                         z-index: 15;
                         display: none;
                         flex-direction: column;
@@ -1330,6 +1335,15 @@
                     }
                     .lyt_end_close:hover {
                         background: rgba(255,255,255,0.15);
+                    }
+                    /* Close button fades in after the grid items */
+                    .lyt_end_screen.lyt_end_show .lyt_end_close {
+                        opacity: 0;
+                        animation: lyt-end-fade 0.4s ease 0.5s both;
+                    }
+                    @keyframes lyt-end-fade {
+                        from { opacity: 0; }
+                        to { opacity: 1; }
                     }
 
                     /* ===== ENDCARDS ===== */
@@ -3808,6 +3822,7 @@
                 this.dom.recPopup.classList.remove('lyt_rec_slide_in');
                 this.dom.recThumbnail.classList.remove('lyt_rec_thumb_show');
                 this._endScreenShown = false;
+                this.hideEndScreen();
                 
                 // If popups are disabled, make sure any existing popup is hidden
                 if (!this._showRecommendationPopups) {
@@ -3841,6 +3856,22 @@
                 const autoplaySettings = JSON.parse(localStorage.getItem('autoplaySettings') || '{}');
                 if (!autoplaySettings.enabled && this._showEndScreenGrid) {
                     this.showEndScreen();
+                }
+            });
+
+            // Hide the end screen grid when the video is replayed.
+            // Replaying the same source (e.g. pressing Space after 'ended') does NOT
+            // fire 'loadstart', so the grid would otherwise stay on screen.
+            this.video.addEventListener('play', () => {
+                if (this._endScreenShown) {
+                    this.hideEndScreen();
+                }
+            });
+
+            // Also hide it when the user seeks back into the video while it ended
+            this.video.addEventListener('seeking', () => {
+                if (this._endScreenShown && this.video.duration && this.video.currentTime < this.video.duration - 0.1) {
+                    this.hideEndScreen();
                 }
             });
 
@@ -4150,6 +4181,8 @@
         
             this.dom.endGrid.innerHTML = html;
             this.dom.endScreen.classList.add('lyt_end_show');
+            // Black out the video behind the grid
+            this.video.style.backgroundColor = '#000000';
         
             // Staggered animation: each item gets a delay based on row+col
             const items = this.dom.endGrid.querySelectorAll('.lyt_end_item');
@@ -4167,6 +4200,8 @@
          */
         hideEndScreen() {
             this.dom.endScreen.classList.remove('lyt_end_show');
+            // Reset so the grid can be triggered again after a replay
+            this._endScreenShown = false;
         }
 
         // ===== END RECOMMENDATION SYSTEM =====
