@@ -33,6 +33,11 @@ const videoUpload = multer({
             if (file.originalname.toLowerCase().endsWith('.json')) return cb(null, true);
             return cb(new Error('JSON file required'));
         }
+        // Channel creation images (optional, sent by the upload modal for new channels)
+        if (file.fieldname === 'channelPic' || file.fieldname === 'channelBanner') {
+            if (/\.(jpg|jpeg|png|webp|gif|bmp)$/i.test(file.originalname)) return cb(null, true);
+            return cb(new Error('Invalid image file type'));
+        }
         cb(null, false);
     }
 });
@@ -4350,6 +4355,22 @@ async function processUploadAsync(job, files, body) {
 
         const actualChannel = resolveActualChannelName(channel);
 
+        // Create the channel (with the uploader-provided metadata) when this
+        // is the first video in it, so the channel is fully initialized
+        // instead of staying bare and breaking the post-processing steps.
+        try {
+            const created = await upsertChannelMetadata(actualChannel, {
+                description: body.channelDescription,
+                subCount: body.channelSubCount,
+                creationDate: body.channelCreationDate,
+                tags: body.channelTags
+            }, { channelPic: files.channelPic, channelBanner: files.channelBanner });
+            if (created.isNew) console.log(`[Upload] Created new channel "${created.channel}"`);
+        } catch (e) {
+            console.error('[Upload] Channel metadata could not be written:', e.message);
+            warnings.push('Channel metadata could not be written: ' + e.message);
+        }
+
         if (!fs.existsSync(path.join(__dirname, 'channelpic', `${actualChannel}.jpg`))) {
             try { await generateChannelPicInline(actualChannel); }
             catch { warnings.push('Could not generate channel picture.'); }
@@ -4650,6 +4671,164 @@ async function generateChannelPicInline(channelName) {
     await sharp(Buffer.from(svg)).jpeg({ quality: 95 }).toFile(targetPath);
 }
 
+// ======================================================================
+// CHANNEL CREATION SUPPORT
+// ======================================================================
+// The upload modal can name a channel that does not exist yet. This helper
+// creates the channel folder plus all metadata files the rest of the server
+// expects (description, sub count, creation-date stats, tags, profile pic,
+// banner, home-preview caches). It is idempotent: called on an existing
+// channel it only fills in the fields the caller actually provided.
+
+// Accept "12345", "12,345" or German "12.345" and store the same format the
+// yt-dlp pipeline uses ("12,345").
+function normalizeSubCountText(raw) {
+    if (raw === undefined || raw === null) return null;
+    let s = String(raw).trim();
+    if (!s) return null;
+    s = s.replace(/[\s,]/g, '');
+    if (/^\d+(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');   // de-style thousands dots
+    const n = parseInt(s, 10);
+    if (isNaN(n) || n < 0) return null;
+    return n.toLocaleString('en-US');
+}
+
+// Accept "2011-04-12" (date input) or "12.4.2011" and store the European
+// format channel.html expects in channelstats: "12.04.2011".
+function normalizeCreationDate(raw) {
+    if (!raw) return null;
+    const s = String(raw).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+        const [y, m, d] = s.split('-');
+        return `${d}.${m}.${y}`;
+    }
+    if (/^\d{1,2}\.\d{1,2}\.\d{4}$/.test(s)) {
+        const [d, m, y] = s.split('.');
+        return `${d.padStart(2, '0')}.${m.padStart(2, '0')}.${y}`;
+    }
+    return null;
+}
+
+async function upsertChannelMetadata(channel, meta = {}, files = {}) {
+    if (!channel) return { channel: null, isNew: false };
+
+    // Match an existing folder case-insensitively so we never create
+    // "ABC" and "abc" side by side.
+    const actualChannel = resolveActualChannelName(channel);
+    const channelDir = path.join(__dirname, 'videos', actualChannel);
+    let isNew = false;
+    if (!fs.existsSync(channelDir)) {
+        fs.mkdirSync(channelDir, { recursive: true });
+        isNew = true;
+    }
+
+    // Channel description
+    if (meta.description && String(meta.description).trim()) {
+        const descPath = path.join(__dirname, 'channeldesc', `${actualChannel}.txt`);
+        fs.mkdirSync(path.dirname(descPath), { recursive: true });
+        fs.writeFileSync(descPath, String(meta.description).trim());
+    }
+
+    // Sub count
+    const subCountText = normalizeSubCountText(meta.subCount);
+    if (subCountText) {
+        const subPath = path.join(__dirname, 'subcount', `${actualChannel}.txt`);
+        fs.mkdirSync(path.dirname(subPath), { recursive: true });
+        fs.writeFileSync(subPath, subCountText);
+    }
+
+    // Creation date -> channelstats/<channel>.json (merged with existing stats)
+    const creationDate = normalizeCreationDate(meta.creationDate);
+    if (creationDate) {
+        const statsPath = path.join(__dirname, 'channelstats', `${actualChannel}.json`);
+        let stats = {};
+        if (fs.existsSync(statsPath)) {
+            try { stats = JSON.parse(fs.readFileSync(statsPath, 'utf8')) || {}; } catch { stats = {}; }
+        }
+        stats.channel_creation_date = creationDate;
+        fs.mkdirSync(path.dirname(statsPath), { recursive: true });
+        fs.writeFileSync(statsPath, JSON.stringify(stats, null, 4));
+    }
+
+    // Channel tags
+    if (meta.tags && String(meta.tags).trim()) {
+        const tagList = String(meta.tags).split(',').map(t => t.trim()).filter(Boolean).join(', ');
+        if (tagList) {
+            const tagsPath = path.join(__dirname, 'channeltags', `${actualChannel}.txt`);
+            fs.mkdirSync(path.dirname(tagsPath), { recursive: true });
+            fs.writeFileSync(tagsPath, tagList);
+        }
+    }
+
+    // Profile picture: use the uploaded one, otherwise auto-generate the
+    // letter avatar when the channel has no picture at all.
+    const picPath = path.join(__dirname, 'channelpic', `${actualChannel}.jpg`);
+    if (files.channelPic && files.channelPic[0]) {
+        try {
+            fs.mkdirSync(path.dirname(picPath), { recursive: true });
+            await sharp(files.channelPic[0].path)
+                .resize(160, 160, { fit: 'cover', position: 'centre' })
+                .jpeg({ quality: 95 })
+                .toFile(picPath);
+            fs.unlink(files.channelPic[0].path, () => {});
+        } catch (e) {
+            console.error('[Channel] Could not process channel picture:', e.message);
+            try { fs.unlinkSync(files.channelPic[0].path); } catch {}
+        }
+    } else if (!fs.existsSync(picPath)) {
+        try { await generateChannelPicInline(actualChannel); } catch {}
+    }
+
+    // Banner (cap width at 2560 so huge screenshots don't bloat the page)
+    if (files.channelBanner && files.channelBanner[0]) {
+        const bannerPath = path.join(__dirname, 'channelbanner', `${actualChannel}.jpg`);
+        try {
+            fs.mkdirSync(path.dirname(bannerPath), { recursive: true });
+            await sharp(files.channelBanner[0].path)
+                .resize({ width: 2560, withoutEnlargement: true })
+                .jpeg({ quality: 85 })
+                .toFile(bannerPath);
+            fs.unlink(files.channelBanner[0].path, () => {});
+        } catch (e) {
+            console.error('[Channel] Could not process channel banner:', e.message);
+            try { fs.unlinkSync(files.channelBanner[0].path); } catch {}
+        }
+    }
+
+    // Home-page caches: create empty files if missing so later upload
+    // patches (patchHomePreviewForUpload / patchHomeMetaCacheForUpload)
+    // and the channel home page work for a brand-new channel.
+    const previewPath = path.join(__dirname, 'channel-home-previews', `${actualChannel}.json`);
+    if (!fs.existsSync(previewPath)) {
+        fs.mkdirSync(path.dirname(previewPath), { recursive: true });
+        fs.writeFileSync(previewPath, '[]');
+    }
+    const homeMetaPath = path.join(__dirname, 'channel-home-meta-cache', `${actualChannel}.json`);
+    if (!fs.existsSync(homeMetaPath)) {
+        fs.mkdirSync(path.dirname(homeMetaPath), { recursive: true });
+        fs.writeFileSync(homeMetaPath, '{}');
+    }
+
+    // Keep the metadata cache's channel entry in sync (only if the cache exists)
+    try {
+        const cachePath = path.join(__dirname, 'metadata_cache.json');
+        if (fs.existsSync(cachePath)) {
+            const cache = JSON.parse(fs.readFileSync(cachePath, 'utf8'));
+            if (cache && cache.channels) {
+                cache.channels[actualChannel] = buildChannelMetaForCache(actualChannel);
+                cache.generated_at = new Date().toISOString();
+                const tmp = cachePath + '.channel-tmp';
+                fs.writeFileSync(tmp, JSON.stringify(cache));
+                fs.renameSync(tmp, cachePath);
+            }
+        }
+    } catch (e) {
+        console.error('[Channel] Failed to patch metadata_cache.json:', e.message);
+    }
+
+    return { channel: actualChannel, isNew };
+}
+
 function getRealisticLikeRate(viewCount) {
     const tiers = [
         [10000,       0.024, 0.042],
@@ -4870,6 +5049,47 @@ app.get('/api/channels', (req, res) => {
     }
 });
 
+// --- CREATE CHANNEL ---
+// Called by the upload modal when a channel is typed in that doesn't exist
+// yet. Creates the channel folder and all metadata files (description, sub
+// count, creation date, tags, profile pic, banner). Also usable to update
+// metadata of an existing channel — only the provided fields are written.
+app.post('/create-channel', upload.fields([
+    { name: 'channelPic', maxCount: 1 },
+    { name: 'channelBanner', maxCount: 1 }
+]), async (req, res) => {
+    const userId = req.session && req.session.userId;
+    if (!userId) return res.status(401).json({ error: 'Not authenticated' });
+    if (!canUserUpload(userId)) return res.status(403).json({ error: 'Upload access required' });
+
+    const channel = sanitizeComponent(req.body.channel || '');
+    if (!channel) return res.status(400).json({ error: 'Channel name is required' });
+
+    // Manual image validation (the plain `upload` multer instance has no filter)
+    for (const field of ['channelPic', 'channelBanner']) {
+        const f = req.files && req.files[field] && req.files[field][0];
+        if (f && !/\.(jpg|jpeg|png|webp|gif|bmp)$/i.test(f.originalname)) {
+            cleanupTempFiles(req.files);
+            return res.status(400).json({ error: `Invalid image file type for ${field}` });
+        }
+    }
+
+    try {
+        const result = await upsertChannelMetadata(channel, {
+            description: req.body.channelDescription,
+            subCount: req.body.channelSubCount,
+            creationDate: req.body.channelCreationDate,
+            tags: req.body.channelTags
+        }, req.files || {});
+        console.log(`[Channel] create-channel: "${result.channel}" (new=${result.isNew}) by ${getUsernameById(userId)}`);
+        res.json({ success: true, channel: result.channel, isNew: result.isNew });
+    } catch (e) {
+        console.error('[Channel] create-channel failed:', e.message);
+        cleanupTempFiles(req.files);
+        res.status(500).json({ error: 'Could not create channel: ' + e.message });
+    }
+});
+
 // --- PERMISSIONS (client needs this to show/hide the upload button) ---
 app.get('/api/permissions', (req, res) => {
     const userId = req.session.userId;
@@ -4947,7 +5167,9 @@ app.post('/upload-video',
         { name: 'video', maxCount: 1 },
         { name: 'thumbnail', maxCount: 1 },
         { name: 'commentsJson', maxCount: 1 },
-        { name: 'livechatJson', maxCount: 1 }
+        { name: 'livechatJson', maxCount: 1 },
+        { name: 'channelPic', maxCount: 1 },
+        { name: 'channelBanner', maxCount: 1 }
     ]),
     async (req, res) => {
         if (!req.session) {

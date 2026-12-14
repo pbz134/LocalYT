@@ -1053,6 +1053,19 @@
             #lyt-upload-modal input:focus,
             #lyt-upload-modal textarea:focus { border-color:#3ea6ff; }
 
+            #lyt-upload-channel-hint {
+                font-size:13px; line-height:1.45; padding:8px 12px;
+                border-radius:4px; border:1px solid #444; color:#aaa;
+            }
+            #lyt-upload-channel-hint.new {
+                color:#6ecf6e; border-color:rgba(110,207,110,0.4);
+                background:rgba(110,207,110,0.06);
+            }
+            #lyt-upload-channel-hint.exists {
+                color:#3ea6ff; border-color:rgba(62,166,255,0.4);
+                background:rgba(62,166,255,0.06);
+            }
+
             #lyt-upload-file-wrapper {
                 border:2px dashed #444; border-radius:6px; padding:22px;
                 text-align:center; cursor:pointer;
@@ -1111,8 +1124,7 @@
             }
             #lyt-upload-status.error { color:#ff6666; }
             #lyt-upload-status.success { color:#6ecf6e; }
-            #lyt-upload-buttons { display:flex; gap:10px; justify-content:flex-end; }
-            #lyt-upload-buttons button {
+            #lyt-upload-buttons { display:flex; gap:10px; justify-content:flex-end; }            #lyt-upload-buttons button {
                 padding:9px 18px; font-size:14px; border:none;
                 border-radius:4px; cursor:pointer; font-family:inherit;
             }
@@ -1154,6 +1166,47 @@
                                 <div id="lyt-upload-file-label">Click or drop a video here</div>
                                 <div id="lyt-upload-file-name"></div>
                             </div>
+                        </div>
+
+                        <div class="lyt-upload-section" data-section="newchannel" id="lyt-upload-newchannel-section" style="display:none;">New Channel Details (optional)</div>
+                        <div class="lyt-field">
+                            <div id="lyt-upload-channel-hint" style="display:none;"></div>
+                        </div>
+                        <div id="lyt-upload-newchannel-fields" style="display:none;">
+                        <div class="lyt-field-row">
+                            <div class="lyt-field">
+                                <label for="lyt-upload-subcount">Sub Count</label>
+                                <input type="text" id="lyt-upload-subcount" placeholder="e.g. 10,000">
+                            </div>
+                            <div class="lyt-field">
+                                <label for="lyt-upload-creationdate">Creation Date</label>
+                                <input type="date" id="lyt-upload-creationdate">
+                            </div>
+                        </div>
+                        <div class="lyt-field">
+                            <label for="lyt-upload-chdesc">Channel Description</label>
+                            <textarea id="lyt-upload-chdesc" rows="3"></textarea>
+                        </div>
+                        <div class="lyt-field">
+                            <label for="lyt-upload-chtags">Channel Tags (comma-separated)</label>
+                            <input type="text" id="lyt-upload-chtags" placeholder="e.g. gaming, racing">
+                        </div>
+                        <div class="lyt-field">
+                            <label>Profile Picture</label>
+                            <div class="lyt-simple-file-picker" id="lyt-upload-chpic-wrapper">
+                                <input type="file" id="lyt-upload-chpic-input" accept="image/jpeg,image/png,image/webp">
+                                <button type="button" class="lyt-file-btn">Choose</button>
+                                <span class="lyt-file-text" id="lyt-upload-chpic-name"></span>
+                            </div>
+                        </div>
+                        <div class="lyt-field">
+                            <label>Channel Banner</label>
+                            <div class="lyt-simple-file-picker" id="lyt-upload-chbanner-wrapper">
+                                <input type="file" id="lyt-upload-chbanner-input" accept="image/jpeg,image/png,image/webp">
+                                <button type="button" class="lyt-file-btn">Choose</button>
+                                <span class="lyt-file-text" id="lyt-upload-chbanner-name"></span>
+                            </div>
+                        </div>
                         </div>
 
                         <div class="lyt-upload-section" data-section="metadata">Metadata (optional)</div>
@@ -1244,6 +1297,13 @@
         const viewsIn       = document.getElementById('lyt-upload-views');
         const likesIn       = document.getElementById('lyt-upload-likes');
         const dislikesIn    = document.getElementById('lyt-upload-dislikes');
+        const chDescIn      = document.getElementById('lyt-upload-chdesc');
+        const chTagsIn      = document.getElementById('lyt-upload-chtags');
+        const subCountIn    = document.getElementById('lyt-upload-subcount');
+        const creationDateIn = document.getElementById('lyt-upload-creationdate');
+        const channelHintEl = document.getElementById('lyt-upload-channel-hint');
+        const newChannelSectionEl = document.getElementById('lyt-upload-newchannel-section');
+        const newChannelFieldsEl = document.getElementById('lyt-upload-newchannel-fields');
 
         const videoWrapper = document.getElementById('lyt-upload-file-wrapper');
         const videoInput   = document.getElementById('lyt-upload-file-input');
@@ -1278,6 +1338,11 @@
         const thumbnailPicker = setupSimplePicker('lyt-upload-thumbnail-wrapper', 'lyt-upload-thumbnail-input', 'lyt-upload-thumbnail-name', 'Auto-generated if not provided');
         const commentsPicker  = setupSimplePicker('lyt-upload-comments-wrapper',  'lyt-upload-comments-input',  'lyt-upload-comments-name',  'No comments file');
         const livechatPicker  = setupSimplePicker('lyt-upload-livechat-wrapper',  'lyt-upload-livechat-input',  'lyt-upload-livechat-name',  'No livechat file');
+        const chPicPicker     = setupSimplePicker('lyt-upload-chpic-wrapper',     'lyt-upload-chpic-input',     'lyt-upload-chpic-name',     'Auto-generated letter avatar if not provided');
+        const chBannerPicker  = setupSimplePicker('lyt-upload-chbanner-wrapper',  'lyt-upload-chbanner-input',  'lyt-upload-chbanner-name',  'Placeholder banner will be used');
+
+        // Channels that already exist on the server (from /api/channels)
+        let knownChannels = [];
 
         videoWrapper.addEventListener('click', () => { if (!uploading) videoInput.click(); });
         videoWrapper.addEventListener('dragover', (e) => { e.preventDefault(); if (!uploading) videoWrapper.classList.add('drag-over'); });
@@ -1312,7 +1377,66 @@
         videoInput.addEventListener('change', () => {
             if (videoInput.files && videoInput.files[0]) handleVideoFile(videoInput.files[0]);
         });
-        channelIn.addEventListener('input', validate);
+
+        function channelExists(name) {
+            const n = (name || '').trim().toLowerCase();
+            return n.length > 0 && knownChannels.some(c => String(c).toLowerCase() === n);
+        }
+
+        function hasChannelMeta() {
+            return !!(chDescIn.value.trim() || subCountIn.value.trim() || creationDateIn.value ||
+                      chTagsIn.value.trim() || chPicPicker.getFile() || chBannerPicker.getFile());
+        }
+
+        function clearNewChannelFields() {
+            subCountIn.value = '';
+            creationDateIn.value = '';
+            chDescIn.value = '';
+            chTagsIn.value = '';
+            chPicPicker.clear();
+            chBannerPicker.clear();
+        }
+
+        // The New Channel Details section only makes sense for channels that
+        // don't exist yet — shown when a new name is typed, hidden otherwise.
+        function setNewChannelFieldsVisible(visible) {
+            if (newChannelFieldsEl) newChannelFieldsEl.style.display = visible ? '' : 'none';
+            if (newChannelSectionEl) newChannelSectionEl.style.display = visible ? '' : 'none';
+        }
+
+        function updateChannelHint() {
+            if (!channelHintEl) return;
+            const name = channelIn.value.trim();
+            if (!name) {
+                setNewChannelFieldsVisible(false);
+                channelHintEl.style.display = 'none';
+                channelHintEl.textContent = '';
+                channelHintEl.className = '';
+                return;
+            }
+            channelHintEl.style.display = '';
+            if (channelExists(name)) {
+                setNewChannelFieldsVisible(false);
+                clearNewChannelFields();
+                channelHintEl.className = 'exists';
+                channelHintEl.textContent = getLang(
+                    `\u2713 Existing channel \u2014 "${name}"`,
+                    `\u2713 Vorhandener Kanal \u2014 "${name}"`
+                );
+            } else {
+                setNewChannelFieldsVisible(true);
+                channelHintEl.className = 'new';
+                channelHintEl.textContent = getLang(
+                    `\u2795 "${name}" does not exist yet \u2014 the channel will be created. Details below will be applied to it.`,
+                    `\u2795 "${name}" existiert noch nicht \u2014 der Kanal wird erstellt. Die Angaben unten werden \u00fcbernommen.`
+                );
+            }
+        }
+
+        channelIn.addEventListener('input', () => {
+            updateChannelHint();
+            validate();
+        });
 
         function validate() {
             submitBtn.disabled = !(selectedVideoFile && channelIn.value.trim().length > 0) || uploading;
@@ -1338,6 +1462,12 @@
                 { en: 'Channel', de: 'Kanal' },
                 { en: 'Playlist (optional)', de: 'Playlist (optional)' },
                 { en: 'Video File', de: 'Videodatei' },
+                { en: 'Sub Count', de: 'Abonnentenzahl' },
+                { en: 'Creation Date', de: 'Erstellungsdatum' },
+                { en: 'Channel Description', de: 'Kanalbeschreibung' },
+                { en: 'Channel Tags (comma-separated)', de: 'Kanal-Tags (kommagetrennt)' },
+                { en: 'Profile Picture', de: 'Kanalprofilbild' },
+                { en: 'Channel Banner', de: 'Kanalbanner' },
                 { en: 'Display Name', de: 'Anzeigename' },
                 { en: 'Description', de: 'Beschreibung' },
                 { en: 'Upload Date', de: 'Uploaddatum' },
@@ -1353,6 +1483,7 @@
             document.querySelectorAll('#lyt-upload-modal-body .lyt-upload-section').forEach(s => {
                 const key = s.dataset.section;
                 if (key === 'basic') s.textContent = getLang('Basic Information', 'Grundeinstellungen');
+                else if (key === 'newchannel') s.textContent = getLang('New Channel Details (optional)', 'Neue Kanaldetails (optional)');
                 else if (key === 'metadata') s.textContent = getLang('Metadata (optional)', 'Metadaten (optional)');
                 else if (key === 'attachments') s.textContent = getLang('Attachments (optional)', 'Anhänge (optional)');
             });
@@ -1360,6 +1491,13 @@
             if (!thumbnailPicker.getFile()) document.getElementById('lyt-upload-thumbnail-name').textContent = getLang('Auto-generated if not provided', 'Automatisch, falls leer');
             if (!commentsPicker.getFile()) document.getElementById('lyt-upload-comments-name').textContent = getLang('No comments file', 'Keine Kommentar-Datei');
             if (!livechatPicker.getFile()) document.getElementById('lyt-upload-livechat-name').textContent = getLang('No livechat file', 'Keine Livechat-Datei');
+            if (!chPicPicker.getFile()) document.getElementById('lyt-upload-chpic-name').textContent = getLang('Auto-generated letter avatar if not provided', 'Automatischer Buchstaben-Avatar, falls leer');
+            if (!chBannerPicker.getFile()) document.getElementById('lyt-upload-chbanner-name').textContent = getLang('Placeholder banner will be used', 'Platzhalter-Banner wird verwendet');
+
+            subCountIn.placeholder = getLang('e.g. 10,000', 'z.B. 10.000');
+            chTagsIn.placeholder = getLang('e.g. gaming, racing', 'z.B. Gaming, Rennen');
+
+            updateChannelHint();
 
             if (uploading) submitBtn.textContent = getLang('Uploading...', 'Hochladen...');
             else if (submitBtn.dataset.state === 'success') submitBtn.textContent = getLang('View Video', 'Video ansehen');
@@ -1387,6 +1525,14 @@
             viewsIn.value = '';
             likesIn.value = '';
             dislikesIn.value = '';
+
+            subCountIn.value = '';
+            creationDateIn.value = '';
+            chDescIn.value = '';
+            chTagsIn.value = '';
+            chPicPicker.clear();
+            chBannerPicker.clear();
+            updateChannelHint();
 
             thumbnailPicker.clear();
             commentsPicker.clear();
@@ -1438,6 +1584,32 @@
             let jobId = null;
         
             try {
+                // ---------------- Phase 0: ensure the channel exists ----------------
+                const typedChannel = channelIn.value.trim();
+                if (!channelExists(typedChannel) || hasChannelMeta()) {
+                    statusEl.textContent = getLang('Preparing channel...', 'Kanal wird vorbereitet...');
+                    const cfd = new FormData();
+                    cfd.append('channel', typedChannel);
+                    if (chDescIn.value.trim()) cfd.append('channelDescription', chDescIn.value.trim());
+                    if (subCountIn.value.trim()) cfd.append('channelSubCount', subCountIn.value.trim());
+                    if (creationDateIn.value) cfd.append('channelCreationDate', creationDateIn.value);
+                    if (chTagsIn.value.trim()) cfd.append('channelTags', chTagsIn.value.trim());
+                    const cp = chPicPicker.getFile();    if (cp) cfd.append('channelPic', cp);
+                    const cb = chBannerPicker.getFile(); if (cb) cfd.append('channelBanner', cb);
+
+                    const cRes = await fetch('/create-channel', { method: 'POST', body: cfd });
+                    let cBody = {};
+                    try { cBody = await cRes.json(); } catch {}
+                    if (!cRes.ok) {
+                        throw new Error(getLang('Could not create channel: ', 'Kanal konnte nicht erstellt werden: ') +
+                            ((cBody && cBody.error) || ('HTTP ' + cRes.status)));
+                    }
+                    if (!channelExists(typedChannel)) {
+                        knownChannels.push(cBody.channel || typedChannel);
+                    }
+                    updateChannelHint();
+                }
+
                 // ---------------- Phase 1: the actual upload ----------------
                 const uploadResult = await new Promise((resolve, reject) => {
                     const xhr = new XMLHttpRequest();
@@ -1602,6 +1774,7 @@
         fetch('/api/channels')
             .then(r => r.ok ? r.json() : [])
             .then(channels => {
+                knownChannels = Array.isArray(channels) ? channels.map(String) : [];
                 const dl = document.getElementById('lyt-upload-channel-list');
                 if (!dl) return;
                 dl.innerHTML = '';
@@ -1610,6 +1783,7 @@
                     opt.value = c;
                     dl.appendChild(opt);
                 });
+                updateChannelHint();
             })
             .catch(() => {});
 
