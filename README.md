@@ -44,7 +44,7 @@ From then on, I regularly worked on the program to further improve it, and 15 mo
   - Resume your session on a different computer
 - **Complete customization**
   - Customize page appearances, layouts, rounded corners and several player features
-  - Switch between a "Modern" and a "Classic" layout
+  - Switch between a "Modern", "Classic" or "Retro" layout
 - **Android app**
   - Watch videos on your phone by using the Android app (BETA)
  
