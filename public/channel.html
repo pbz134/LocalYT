@@ -3018,6 +3018,7 @@
                                             `;
 
                                     playlistElement.addEventListener('click', () => {
+                                        console.log('[Playlist Click - Home]', item.path);
                                         window.location.href = playlistUrl;
                                     });
                                     playlistElement.addEventListener('contextmenu', (e) => {
