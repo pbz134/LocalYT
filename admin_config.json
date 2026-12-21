@@ -1,12 +1,12 @@
 {
-  "uploadPolicy": "admin",
-  "allowedUploaders": [],
-  "adminUsers": [],
+  "uploadPolicy": "list",
+  "allowedUploaders": ["Paul", "Best Of [Archiv]", "Jane Doe", "Reni"],
+  "adminUsers": ["Paul"],
   "reencodeOnUpload": {
     "enabled": true,
     "concurrency": 1,
-    "targetWidth": 1920,
-    "targetHeight": 1080,
+    "targetWidth": 1280,
+    "targetHeight": 720,
     "crf": 28,
     "preset": 6,
     "fpsCap": 60,
@@ -21,13 +21,14 @@
     "engine": "qsv",
     "resolutions": { "480": true, "360": true, "240": true, "144": true },
     "maxConcurrent": 2,
-    "cacheMaxAgeDays": 60,
+    "cacheMaxAgeDays": 120,
     "cacheCleanupIntervalHours": 6,
     "qsvQuality": 26,
     "qsvPreset": "veryfast",
     "x264Crf": 26,
     "x264Preset": "veryfast",
     "audioBitrate": "128k",
-    "audioMode": "auto"
+    "audioMode": "auto",
+    "fpsCap": 24
   }
 }

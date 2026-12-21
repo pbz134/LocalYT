@@ -5326,12 +5326,15 @@ function getTranscodeConfig() {
 
     const parsedAge = parseInt(tc.cacheMaxAgeDays, 10);
     const parsedInterval = parseInt(tc.cacheCleanupIntervalHours, 10);
+    const parsedFpsCap = parseInt(tc.fpsCap, 10);
 
     return {
         enabled: !!tc.enabled,
         engine: tc.engine || 'qsv',
         resolutions: tc.resolutions || { '480': true, '360': true, '240': true, '144': true },
         maxConcurrent: Math.max(1, parseInt(tc.maxConcurrent, 10) || 1),
+        // Cap the transcode framerate (default 30). 0 or a negative value = no cap.
+        fpsCap: Number.isFinite(parsedFpsCap) ? Math.max(0, parsedFpsCap) : 30,
         cacheMaxAgeDays: Number.isFinite(parsedAge) ? parsedAge : 60,
         cacheCleanupIntervalHours: Math.max(1, Number.isFinite(parsedInterval) ? parsedInterval : 6),
         qsvQuality: parseInt(tc.qsvQuality, 10) || 26,
@@ -5381,6 +5384,10 @@ function buildTranscodeArgs(sourcePath, targetHeight, cfg, sourceAudioCodec) {
 
     const args = ['-hide_banner', '-loglevel', 'error'];
 
+    // FPS cap: prepend the fps filter before the scale filter so frames are
+    // dropped (or duplicated) BEFORE scaling/encoding. 0 = no cap.
+    const fpsFilter = (cfg.fpsCap > 0) ? `fps=${cfg.fpsCap},` : '';
+
     if (useQsv) {
         args.push('-hwaccel', 'qsv');
         args.push('-hwaccel_output_format', 'qsv');
@@ -5396,14 +5403,14 @@ function buildTranscodeArgs(sourcePath, targetHeight, cfg, sourceAudioCodec) {
             '-async_depth', '4',
             '-bf', '0',
             '-look_ahead', '0',
-            '-vf', `scale=${targetWidth}:${targetHeight}:flags=bilinear`
+            '-vf', `${fpsFilter}scale=${targetWidth}:${targetHeight}:flags=bilinear`
         );
     } else {
         args.push(
             '-c:v', 'libx264',
             '-crf', String(cfg.x264Crf),
             '-preset', cfg.x264Preset,
-            '-vf', `scale=${targetWidth}:${targetHeight}:flags=bilinear`
+            '-vf', `${fpsFilter}scale=${targetWidth}:${targetHeight}:flags=bilinear`
         );
     }
 
