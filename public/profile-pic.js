@@ -1825,7 +1825,7 @@
         if (logo && !document.getElementById('logo-version')) {
             const v = document.createElement('span');
             v.id = 'logo-version';
-            v.textContent = 'v5.10';
+            v.textContent = 'v5.20';
             const isLight = getSetting('appearanceMode', 'dark') === 'light';
             v.style.cssText = `color:${isLight ? '#999999' : '#c8c8c8'};font-family:'RobotoRegular',Arial,sans-serif;font-size:12px;margin-left:4px;transform:translateY(-5px);user-select:none;align-self:center;`;
             logo.parentNode.insertBefore(v, logo.nextSibling);
