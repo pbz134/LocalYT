@@ -31,7 +31,8 @@ admin_config.json looks like this by default (see below for an explanation):
     "x264Crf": 26,
     "x264Preset": "veryfast",
     "audioBitrate": "128k",
-    "audioMode": "auto"
+    "audioMode": "auto",
+    "fpsCap": 30
   }
 }
 
