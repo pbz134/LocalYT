@@ -256,7 +256,7 @@ def generate_preview_rows(channel, playlists, standalone_videos, all_channel_vid
 def main():
     parser = argparse.ArgumentParser(description="Generate Home tab preview and meta cache files for LocalYT channels.")
     parser.add_argument("-c", "--channel", type=str, help="Process only a specific channel (e.g., 'TWD98').")
-    parser.add_argument("-o", "--overwrite", action="store_true", help="Force overwrite existing JSON files instead of skipping them.")
+    parser.add_argument("-o", "--overwrite", action="store_true", help="Force rebuild of the per-video meta cache for the processed channels (without -o, entries that already have a viewCount are skipped). Channel selection is always incremental: only channels whose fingerprint changed since the last run are processed, unless -c names one explicitly.")
     args = parser.parse_args()
 
     # ---- 1. Load fresh metadata from metadata_cache.json (written moments ago by generate_metadata_cache.py)
@@ -314,15 +314,17 @@ def main():
     all_channels_in_cache = set(all_channel_videos.keys())
 
     # ---- 4. Decide what to process
+    # Channels are picked by comparing our manifest against the fingerprints in
+    # metadata_cache_versions.json (written by generate_metadata_cache.py). A
+    # mismatch means the channel's videos or metadata changed since the last
+    # preview generation. -o no longer forces ALL channels — it only forces the
+    # per-video meta cache of the selected channels to be rebuilt.
     if args.channel:
         if args.channel not in all_channels_in_cache:
             print(f"Error: Channel '{args.channel}' not found in metadata_cache.json.")
             sys.exit(1)
         to_process = [args.channel]
         removed = []
-    elif args.overwrite:
-        to_process = list(all_channels_in_cache)
-        removed = [ch for ch in manifest if ch not in all_channels_in_cache]
     elif versions is None:
         print("  [warn] metadata_cache_versions.json missing — rescanning all channels.")
         to_process = list(all_channels_in_cache)

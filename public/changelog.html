@@ -232,6 +232,11 @@
                 <ul>
                     <li>Capped default transcoding FPS to 30</li>
                     <li>Translated and updated #Setup-Tutorial.txt</li>
+                    <li>Smarter channel home preview caching and scanning
+                        <ul>
+                            <li>Instead of having to re-scan all channels the scripts now automatically detect changed channels and only refresh those</li>
+                            <li>In a LocalYT instance with 10 TB of data, re-scanning went from ~30 minutes to ~1 minute</li>
+                        </ul>
                 </ul>
             </section>
             <section class="doc-section" id="v5.10">

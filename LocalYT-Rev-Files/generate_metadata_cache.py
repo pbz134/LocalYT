@@ -6,13 +6,20 @@ Aggregates all per-video and per-channel metadata into a single metadata_cache.j
 
 Incremental behaviour:
 - Reads the previous metadata_cache.json and its companion metadata_cache_versions.json
-- Fingerprints each channel folder (mtime + total size + video count)
+- Fingerprints each channel: the videos/ folder (mtime + total size + video count)
+  AND every metadata folder the cache consumes (filedates, viewcounts, filenames,
+  videolengths, videostats, videoresolutions, comments, livechats, subtitles,
+  thumbnails, thumbnails-small) plus the channel-level meta files
 - Only rescans channels whose fingerprint changed, is new, or was passed via -c
 - Removes entries for channels that no longer exist
 - Re-scans playlist-orders/ fully (595 files — always cheap)
 
 Companion file: metadata_cache_versions.json
-  { "channelName": {"mtime": <ns>, "size": <bytes>, "count": <videos>}, ... }
+  { "channelName": {"videos": {"mtime": <ns>, "size": <bytes>, "count": <videos>},
+                     "meta":   {"filedates": {"mtime": <ns>, "size": <bytes>, "count": <files>}, ...},
+                     "chmeta": {"filedates/Channel.txt": [mtime_ns, size], ...}}, ... }
+  NOTE: format changed when metadata folders were added to the fingerprint; the
+  first run after upgrading therefore rescans every channel once.
 
 Usage:
   generate_metadata_cache.py                        # incremental (default)
@@ -99,19 +106,81 @@ def build_channel_index(channel_name):
 
 # ---------------------------------------------------------------------------
 # Fingerprint — cheap change detection (stat only, no file reads)
+#
+# The videos/ folder alone cannot detect edits to metadata files (filedates,
+# viewcounts, filenames, ...), so every folder the cache consumes below is
+# fingerprinted too. The create* generators skip existing files, so unchanged
+# runs never bump mtimes — a changed mtime really means changed content.
 # ---------------------------------------------------------------------------
 
+# Metadata folders scanned per channel. Keep in sync with build_channel_index().
+SNAPSHOT_META_DIRS = (
+    'filenames', 'filedates', 'viewcounts', 'videolengths',
+    'videostats', 'videoresolutions', 'comments', 'livechats',
+    'subtitles', 'thumbnails', 'thumbnails-small',
+)
+
+# Channel-level files consumed by scan_channel_meta()/scan_channel_meta flags.
+CHANNEL_META_FILES = (
+    'channelpic/{c}.jpg', 'channelbanner/{c}.jpg',
+    'channeldesc/{c}.txt', 'channeltags/{c}.txt',
+    'subcount/{c}.txt', 'subcount/fuzzy/{c}.txt',
+    'channelstats/{c}.json',
+)
+
+
+def _snapshot_tree(dir_path):
+    """Stat-only fingerprint of a subtree: {mtime: newest ns, size: bytes, count: files}.
+
+    Returns None when the folder does not exist or is empty."""
+    total_size = 0
+    count = 0
+    max_mtime = 0
+
+    def walk(path):
+        nonlocal total_size, count, max_mtime
+        try:
+            entries = list(os.scandir(path))
+        except OSError:
+            return
+        for entry in entries:
+            if entry.name.startswith('._'):
+                continue
+            try:
+                if entry.is_dir(follow_symlinks=False):
+                    walk(entry.path)
+                else:
+                    # On NTFS, entry.stat() is served from the readdir cache — free
+                    st = entry.stat(follow_symlinks=False)
+                    total_size += st.st_size
+                    count += 1
+                    if st.st_mtime_ns > max_mtime:
+                        max_mtime = st.st_mtime_ns
+            except OSError:
+                pass
+
+    walk(dir_path)
+    if count == 0:
+        return None
+    return {'mtime': max_mtime, 'size': total_size, 'count': count}
+
+
 def snapshot_channel(channel_dir):
-    """Return {'mtime': ns, 'size': bytes, 'count': videos} using os.scandir cache."""
+    """Full fingerprint of one channel: videos folder + all metadata folders
+    + channel-level meta files. Channels are equal iff nothing the cache reads
+    has changed."""
     try:
         st = channel_dir.stat()
     except OSError:
         return None
+    if not channel_dir.name or channel_dir.name.startswith('.'):
+        return None
 
+    # videos/ — only video files count (as before)
     total_size = 0
     count = 0
 
-    def walk(dir_path):
+    def walk_videos(dir_path):
         nonlocal total_size, count
         try:
             entries = list(os.scandir(dir_path))
@@ -122,16 +191,37 @@ def snapshot_channel(channel_dir):
                 continue
             try:
                 if entry.is_dir(follow_symlinks=False):
-                    walk(entry.path)
+                    walk_videos(entry.path)
                 elif entry.name.lower().endswith(VIDEO_EXTENSIONS):
-                    # On NTFS, entry.stat() is served from the readdir cache — free
                     total_size += entry.stat(follow_symlinks=False).st_size
                     count += 1
             except OSError:
                 pass
 
-    walk(channel_dir)
-    return {'mtime': st.st_mtime_ns, 'size': total_size, 'count': count}
+    walk_videos(channel_dir)
+
+    snap = {
+        'videos': {'mtime': st.st_mtime_ns, 'size': total_size, 'count': count},
+        'meta':   {},
+        'chmeta': {},
+    }
+
+    base = ROOT_DIR
+    for d in SNAPSHOT_META_DIRS:
+        s = _snapshot_tree(base / d / channel_dir.name)
+        if s is not None:
+            snap['meta'][d] = s
+
+    c = channel_dir.name
+    for pattern in CHANNEL_META_FILES:
+        p = base / pattern.format(c=c)
+        try:
+            fst = p.stat()
+        except OSError:
+            continue
+        snap['chmeta'][pattern.format(c=c)] = [fst.st_mtime_ns, fst.st_size]
+
+    return snap
 
 
 # ---------------------------------------------------------------------------
