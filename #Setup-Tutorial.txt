@@ -1,5 +1,4 @@
 Tutorial English:
-Tutorial English:
 
 - Copy .mp4/.mkv/.mp3-Dateien into the "videos" directory
 
