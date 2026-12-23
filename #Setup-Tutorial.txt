@@ -1,8 +1,74 @@
-Tutorial:
+Tutorial English:
+Tutorial English:
 
-- node-js installieren
+- Copy .mp4/.mkv/.mp3-Dateien into the "videos" directory
 
-- ffmpeg installieren (Ordner mit "bin", "doc", "presets" in C:\ entpacken und Ordner "bin" zu den Umgebungsvariablen PATH hinzufügen)
+- Run "#Setup-or-Update.bat". Once done, run "#Launch-Server.bat"
+- "#Setup-or-Update.bat" has to be re-run after adding/changing videos and/or metadata
+
+Missing metadata will be generated on setup
+
+----------------------------------------------------------------------------------------------------
+
+Copy video descriptions into /descriptions/channel/
+Example: /descriptions/Modern Vintage Gamer/After 3 years...Rockstar has fixed GTA Trilogy Definitive Edition..txt
+
+LocalYT will automatically create playlists by copying video files into subfolders of a channel
+Example: /videos/Modern Vintage Gamer/Xbox/video.mp4
+
+----------------------------------------------------------------------------------------------------
+
+LocalYT supports subfolders! Beispiel:
+/videos/penguinz0/video.mp4
+/videos/penguinz0/playlist/video.mp4
+/videolengths/penguinz0/video.txt
+/thumbnails/penguinz0/video.jpg
+/filedates/penguinz0/video.txt
+/channelpic/penguinz0.jpg
+/channelbanner/penguinz0.jpg
+/descriptions/video.txt
+/subcount/penguinz0.txt
+/comments/penguinz0/video.txt
+
+----------------------------------------------------------------------------------------------------
+
+Subfolders of /videos will automatically turn into a channel
+
+Thumbnails, channel pics and channel banners are only supported as .jpg! Convert files beforehand, if needed!
+
+For miscellaneous videos, feel free to create a placeholder channel (folder)
+
+----------------------------------------------------------------------------------------------------
+
+Recommendation algorithm:
+
+LocalYT is capable of running a real-time recommendation algorithm that adjusts automatically, based on user behavior
+
+Preferences will be stored inside of "userpreferences.json"
+Users that are not logged in or don't have an account will not create any user data
+
+Videos are tagged based on their title and description (if available). The results will be between two and five keywords
+
+----------------------------------------------------------------------------------------------------
+
+Adding metadata from YouTube:
+
+- Run "LocalYT-Debug\get_latest_ytdlp.bat" to download the latest version of yt-dlp
+
+- Run "LocalYT-Debug\download_channel_or_playlist.bat" to fetch channel and/or playlist links
+
+- Run "LocalYT-Debug\Fetch_GUI.bat" to fetch metadata for these links. They will be automatically inserted into their LocalYT metadata folders
+
+- Run "LocalYT-Rev-Files\Optional-Metadata\STT\run.bat" to generate subtitles for videos (can also be during on setup)
+
+----------------------------------------------------------------------------------------------------
+
+Android App:
+- Find the source code and APK file for the LocalYT Android App at "/LocalYT-Rev-Files/AppAndProjects"
+
+
+
+Tutorial Deutsch:
 
 - .mp4/.mkv/.mp3-Dateien in den Ordner "videos" legen
 
