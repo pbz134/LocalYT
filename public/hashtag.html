@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hashtag</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="icon" type="image/png" href="LocalYT-Rev-Files/favicon.png">
+    <script src="tos-popup.js" async></script>
+    <style>
+        /* --- Video result rows (same look as search results) --- */
+        .video-info {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 10px;
+            margin-left: -10px;
+            margin-top: 5px;
+        }
+        .video-title {
+            font-weight: bold;
+            font-family: 'RobotoRegular', sans-serif;
+            cursor: pointer;
+            color: #d2cfcf;
+            text-decoration: none;
+            transition: text-decoration 0.2s ease;
+            font-size: 16px;
+            margin-bottom: 5px;
+            margin-left: -20px;
+        }
+        .video-metadata {
+            font-family: 'RobotoRegular', sans-serif;
+            font-size: 14px;
+            color: #888;
+            margin-top: 5px;
+            margin-left: 40px;
+        }
+        .channel-info {
+            display: flex;
+            align-items: center;
+            margin-top: 10px;
+        }
+        .channel-pic {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            margin-right: 10px;
+        }
+        .clickable-channel-name {
+            cursor: pointer;
+            color: #aaa;
+            transition: color 0.3s ease;
+        }
+        .clickable-channel-name:hover {
+            color: #ffffff;
+        }
+        .thumbnail-container {
+            position: relative;
+            flex-shrink: 0;
+            width: fit-content;
+        }
+        .hashtag-results .video-thumbnail {
+            width: 320px;
+            height: 180px;
+            object-fit: cover;
+            cursor: pointer;
+            border-radius: 0;
+            margin-right: 0;
+        }
+        .video-length {
+            position: absolute;
+            bottom: 4px;
+            right: 4px;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 2px 4px;
+            border-radius: 3px;
+            font-size: 12px;
+            margin-right: 0;
+        }
+        .video-item {
+            display: flex;
+            margin-bottom: -20px;
+            gap: 15px;
+            min-height: 200px;
+        }
+        .search-suggestions {
+            display: none;
+        }
+        .search-container:focus-within .search-suggestions {
+            display: block;
+        }
+        .suggestion-item.active-suggestion {
+            background: #272727;
+        }
+        .channel-result,
+        .video-item,
+        .video-title,
+        .thumbnail-container,
+        .clickable-channel-name,
+        .video-thumbnail,
+        .suggestion-item,
+        #mainLogo {
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        .video-item * {
+            cursor: default;
+        }
+        .video-title,
+        .thumbnail-container,
+        .clickable-channel-name,
+        .video-thumbnail,
+        .suggestion-item,
+        #mainLogo {
+            cursor: pointer;
+        }
+        .search-container {
+            flex: 1;
+        }
+
+        /* --- Hashtag page header --- */
+        .hashtag-page-content {
+            margin-top: 90px;
+            padding: 0 4%;
+            padding-bottom: 60px;
+        }
+        .hashtag-header {
+            margin-bottom: 25px;
+        }
+        .hashtag-name {
+            font-family: 'RobotoRegular', sans-serif;
+            font-size: 30px;
+            font-weight: bold;
+            color: #fff;
+            margin: 0 0 6px 0;
+            overflow-wrap: break-word;
+        }
+        .hashtag-name a.hashtag-link {
+            cursor: default;
+        }
+        .hashtag-subcount {
+            font-family: 'RobotoRegular', sans-serif;
+            font-size: 14px;
+            color: #888;
+        }
+        .hashtag-results {
+            display: flex;
+            flex-direction: column;
+        }
+        .hashtag-empty {
+            color: #aaa;
+            font-family: 'RobotoRegular', sans-serif;
+            font-size: 15px;
+            padding: 30px 0;
+            white-space: pre-line;
+        }
+        .hashtag-hint {
+            margin-top: 8px;
+            font-size: 12px;
+            color: #666;
+            font-family: 'RobotoRegular', sans-serif;
+        }
+
+        /* --- Responsive: stack rows vertically on narrow screens --- */
+        @media (max-width: 640px) {
+            .video-item {
+                flex-direction: column;
+                gap: 5px;
+                min-height: 0;
+                margin-bottom: 10px;
+            }
+            .hashtag-results .video-thumbnail {
+                width: 100%;
+                max-width: 320px;
+                height: auto;
+                aspect-ratio: 16 / 9;
+            }
+            .video-info {
+                margin-left: 0;
+            }
+            .video-title {
+                margin-left: 0;
+            }
+            .video-metadata {
+                margin-left: 0;
+            }
+        }
+    </style>
+</head>
+<body class="hashtag-page">
+    <header class="top-bar">
+        <img src="LocalYT-Rev-Files/Logo.svg" alt="Logo" class="logo" id="mainLogo">
+        <div class="search-container">
+            <input type="text" id="searchInput" placeholder="">
+            <img src="LocalYT-Rev-Files/search_icon.svg" id="searchIcon" class="search-icon" alt="Search" draggable="false">
+            <div id="searchSuggestions" class="search-suggestions"></div>
+        </div>
+    </header>
+
+    <div class="hashtag-page-content">
+        <div class="hashtag-header">
+            <h1 class="hashtag-name" id="hashtagName">#</h1>
+            <div class="hashtag-subcount" id="hashtagSubcount"></div>
+        </div>
+        <div class="hashtag-results" id="hashtagResults"></div>
+        <div class="hashtag-empty" id="hashtagEmpty" style="display:none;"></div>
+    </div>
+
+    <script src="metadata-cache.js"></script>
+    <script src="hashtag.js"></script>
+    <script src="hashtag-suggestions.js"></script>
+    <script src="sidebar.js"></script>
+    <script>
+    // ============================================================
+    // Hashtag page logic
+    // ============================================================
+    (function () {
+        'use strict';
+
+        function getLang(en, de) {
+            return localStorage.getItem('language') === 'de' ? de : en;
+        }
+
+        function stripExtension(filename) {
+            return filename.replace(/\.(mp4|mp3|mkv|avi|mov|wmv|flv|webm)$/i, '');
+        }
+
+        function isRelativeDatesEnabled() {
+            const setting = JSON.parse(localStorage.getItem('relativeDates') || '{"enabled":true}');
+            return setting.enabled !== false;
+        }
+
+        function getRelativeTime(dateStr, lang) {
+            const parts = String(dateStr).split('.');
+            if (parts.length !== 3) return dateStr;
+
+            const day = parseInt(parts[0], 10);
+            const month = parseInt(parts[1], 10) - 1;
+            const year = parseInt(parts[2], 10);
+            const date = new Date(year, month, day);
+            const now = new Date();
+            now.setHours(0, 0, 0, 0);
+
+            const diffDays = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
+            if (diffDays < 0) return dateStr;
+            if (diffDays === 0) return lang === 'de' ? 'heute' : 'today';
+            if (diffDays < 7) return lang === 'de' ? `vor ${diffDays} Tagen` : `${diffDays} day${diffDays === 1 ? '' : 's'} ago`;
+            if (diffDays < 30) {
+                const weeks = Math.floor(diffDays / 7);
+                return lang === 'de' ? `vor ${weeks} Wochen` : `${weeks} week${weeks === 1 ? '' : 's'} ago`;
+            }
+            if (diffDays < 365) {
+                const months = Math.floor(diffDays / 30);
+                return lang === 'de' ? `vor ${months} Monaten` : `${months} month${months === 1 ? '' : 's'} ago`;
+            }
+            const years = Math.floor(diffDays / 365);
+            return lang === 'de' ? `vor ${years} Jahren` : `${years} year${years === 1 ? '' : 's'} ago`;
+        }
+
+        function formatViewCount(viewCount) {
+            let formatted = String(viewCount || '0');
+            if (!isNaN(formatted) && formatted !== '0') {
+                formatted = parseInt(formatted.replace(/,/g, ''), 10).toLocaleString();
+            }
+            if (localStorage.getItem('language') === 'de') {
+                formatted = formatted.replace(/,/g, '.');
+            }
+            return formatted;
+        }
+
+        // --- Logo click → home ---
+        document.addEventListener('DOMContentLoaded', () => {
+            const mainLogo = document.getElementById('mainLogo');
+            if (mainLogo) {
+                mainLogo.addEventListener('click', () => { window.location.href = 'index.html'; });
+                mainLogo.addEventListener('mouseup', (e) => {
+                    if (e.button === 1) { e.preventDefault(); window.open('index.html', '_blank'); }
+                });
+                mainLogo.addEventListener('contextmenu', (e) => {
+                    e.preventDefault(); window.open('index.html', '_blank');
+                });
+                mainLogo.title = getLang('Go to homepage', 'Zur Startseite');
+                mainLogo.style.cursor = 'pointer';
+            }
+        });
+
+        // --- Tag from URL (?tag=Name) — "#Name" links also work ---
+        const params = new URLSearchParams(window.location.search);
+        const rawTag = (params.get('tag') || '').trim().replace(/^#+/, '');
+        const tagKey = rawTag.toLowerCase();
+
+        document.title = rawTag ? '#' + rawTag : getLang('Hashtag', 'Hashtag');
+
+        const nameEl = document.getElementById('hashtagName');
+        const subEl = document.getElementById('hashtagSubcount');
+        const resultsEl = document.getElementById('hashtagResults');
+        const emptyEl = document.getElementById('hashtagEmpty');
+        const searchInput = document.getElementById('searchInput');
+
+        if (rawTag) {
+            nameEl.textContent = '#' + rawTag;
+            if (searchInput) searchInput.value = '#' + rawTag;
+        } else {
+            nameEl.textContent = getLang('Hashtag', 'Hashtag');
+            emptyEl.style.display = 'block';
+            emptyEl.textContent = getLang('No hashtag specified.', 'Kein Hashtag angegeben.');
+        }
+
+        // --- Load hashtags.json (optional cache; no longer generated by any
+        //     script). When it is missing, fall back to a title search for the
+        //     hashtag so clicking a hashtag still leads somewhere useful. ---
+        fetch('/hashtags.json')
+            .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+            .then(data => {
+                if (!rawTag) return;
+                const tags = (data && data.tags) || {};
+                const entry = tags[tagKey] || tags[rawTag];
+                if (!entry) {
+                    subEl.textContent = getLang('0 videos', '0 Videos');
+                    emptyEl.style.display = 'block';
+                    emptyEl.textContent = getLang(
+                        `No videos found with the hashtag #${rawTag}.`,
+                        `Keine Videos mit dem Hashtag #${rawTag} gefunden.`);
+                    return;
+                }
+                if (entry.display) nameEl.textContent = '#' + entry.display;
+                renderVideos(entry.videos || []);
+            })
+            .catch(() => {
+                if (!rawTag) return;
+                window.location.href = 'search.html?q=' + encodeURIComponent('#' + rawTag);
+            });
+
+        function renderVideos(videoPaths) {
+            subEl.textContent = getLang(
+                `${videoPaths.length} ${videoPaths.length === 1 ? 'video' : 'videos'}`,
+                `${videoPaths.length} ${videoPaths.length === 1 ? 'Video' : 'Videos'}`);
+
+            if (!videoPaths.length) {
+                emptyEl.style.display = 'block';
+                emptyEl.textContent = getLang('No videos found for this hashtag.', 'Keine Videos für diesen Hashtag gefunden.');
+                return;
+            }
+
+            // Wait for the metadata cache so titles/views/dates render instantly;
+            // fall back after a timeout if the cache never loads.
+            const render = () => {
+                videoPaths.forEach(path => resultsEl.appendChild(createVideoElement(path)));
+                setupLazyThumbnails();
+            };
+            MetadataCache.ready().then(render, render);
+        }
+
+        function createVideoElement(videoPath) {
+            const videoElement = document.createElement('div');
+            videoElement.className = 'video-item';
+
+            const cached = (window.MetadataCache && MetadataCache.getVideo(videoPath)) || {};
+            const channel = videoPath.split('/')[0];
+            const displayName = cached.displayName !== undefined
+                ? cached.displayName
+                : stripExtension(videoPath.split('/').pop());
+            const videoPathWithoutExt = stripExtension(videoPath);
+
+            videoElement.innerHTML = `
+                <div class="thumbnail-container">
+                    <img src="data:image/gif;base64,R0lGODlhAQABAIAAAP///////yH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
+                         alt="${displayName}"
+                         class="video-thumbnail"
+                         loading="lazy"
+                         data-src="/thumbnails/${encodeURIComponent(videoPathWithoutExt)}.jpg">
+                    <div class="video-length"></div>
+                </div>
+                <div class="video-info">
+                    <div class="video-title">${displayName}</div>
+                    <div class="channel-info">
+                        <img src="/channelpic/${encodeURIComponent(channel)}.jpg"
+                             alt="${channel}"
+                             class="channel-pic"
+                             loading="lazy"
+                             onerror="this.style.visibility='hidden'">
+                        <div class="clickable-channel-name">${channel}</div>
+                    </div>
+                    <div class="video-metadata"></div>
+                </div>
+            `;
+
+            const lang = localStorage.getItem('language');
+            const viewCount = cached.viewCount || '0';
+            const fileDate = cached.fileDate || '';
+            const dateToShow = fileDate && isRelativeDatesEnabled()
+                ? getRelativeTime(String(fileDate).replace(/\s+/g, ' ').trim(), lang)
+                : fileDate;
+            const metaText = `${formatViewCount(viewCount)} ${getLang('views', 'Aufrufe')}`;
+            videoElement.querySelector('.video-metadata').textContent =
+                fileDate ? `${metaText} • ${dateToShow}` : metaText;
+
+            if (cached.videoLength) {
+                videoElement.querySelector('.video-length').textContent = cached.videoLength;
+            }
+
+            // Click handlers (same behaviour as the search results)
+            const videoUrl = `video.html?src=${encodeURIComponent(videoPath)}`;
+            const channelUrl = `channel.html?channel=${encodeURIComponent(channel)}`;
+
+            const thumbnail = videoElement.querySelector('.thumbnail-container');
+            const titleEl = videoElement.querySelector('.video-title');
+            const channelEl = videoElement.querySelector('.clickable-channel-name');
+
+            thumbnail.addEventListener('click', () => { window.location.href = videoUrl; });
+            titleEl.addEventListener('click', () => { window.location.href = videoUrl; });
+            channelEl.addEventListener('click', (e) => {
+                e.stopPropagation();
+                window.location.href = channelUrl;
+            });
+
+            setupContextMenu(thumbnail, videoUrl);
+            setupContextMenu(titleEl, videoUrl);
+            setupContextMenu(channelEl, channelUrl);
+
+            return videoElement;
+        }
+
+        function setupContextMenu(element, url) {
+            element.addEventListener('contextmenu', (e) => {
+                e.preventDefault();
+                window.open(url, '_blank');
+            });
+            element.addEventListener('mouseup', (e) => {
+                if (e.button === 1) {
+                    e.preventDefault();
+                    window.open(url, '_blank');
+                }
+            });
+        }
+
+        // Lazy-load the real thumbnails when they scroll into view
+        function setupLazyThumbnails() {
+            const images = resultsEl.querySelectorAll('img[data-src]');
+            if (!('IntersectionObserver' in window)) {
+                images.forEach(img => { img.src = img.dataset.src; });
+                return;
+            }
+            const observer = new IntersectionObserver((entries, obs) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.src = entry.target.dataset.src;
+                        obs.unobserve(entry.target);
+                    }
+                });
+            });
+            images.forEach(img => observer.observe(img));
+        }
+    })();
+    </script>
+</body>
+</html>

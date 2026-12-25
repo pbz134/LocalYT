@@ -701,6 +701,20 @@
                     </div>
                 </div>
 
+                <!-- Highlight video hashtags -->
+                <div class="setting-card">
+                    <div class="card-info">
+                        <div class="card-label" id="highlightVideoHashtagsLabel">Highlight video hashtags</div>
+                        <div class="card-desc" id="highlightVideoHashtagsDesc">Make video, description and comment hashtags on video.html highlighted and clickable</div>
+                    </div>
+                    <div class="card-control">
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="highlightVideoHashtags" checked>
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+
                 <div class="settings-section-header">Player</div>
 
                 <div class="setting-card">
@@ -1106,6 +1120,8 @@
             document.getElementById('roundedCornersDesc').textContent = getLang('Subtle rounding on player & thumbnails', 'Leichte Abrundung an Player & Thumbnails');
             document.getElementById('sidebarSvgIconsLabel').textContent = getLang('Sidebar SVG icons', 'Seitenleisten-Symbole');
             document.getElementById('sidebarSvgIconsDesc').textContent = getLang('Show icons next to sidebar items', 'Symbole neben Einträgen anzeigen');
+            document.getElementById('highlightVideoHashtagsLabel').textContent = getLang('Highlight video hashtags', 'Video-Hashtags hervorheben');
+            document.getElementById('highlightVideoHashtagsDesc').textContent = getLang('Make video, description and comment hashtags on video.html highlighted and clickable', 'Hashtags in Videotiteln, Beschreibungen und Kommentaren auf video.html hervorheben und klickbar machen');
             document.getElementById('playerUIScaleLabel').textContent = getLang('Player UI scale', 'Player-UI-Skalierung');
             document.getElementById('playerUIScaleDesc').textContent = getLang('Control size (+/- keys while playing)', 'Größe der Steuerung (+/- Tasten während der Wiedergabe)');
             document.getElementById('saveAppearanceBtn').textContent = getLang('Save Appearance Settings', 'Erscheinungsbild speichern');
@@ -1310,6 +1326,7 @@
                 relativeDates: document.getElementById('relativeDates').checked,
                 roundedCorners: document.getElementById('roundedCorners').checked,
                 sidebarSvgIcons: document.getElementById('sidebarSvgIcons').checked,
+                highlightVideoHashtags: document.getElementById('highlightVideoHashtags').checked,
                 playerUIScale: parseFloat(document.getElementById('playerUIScale').value)
             };
 
@@ -1324,6 +1341,7 @@
             localStorage.setItem('relativeDates', JSON.stringify({ enabled: settings.relativeDates }));
             localStorage.setItem('roundedCorners', JSON.stringify({ enabled: settings.roundedCorners }));
             localStorage.setItem('sidebarSvgIcons', JSON.stringify(settings.sidebarSvgIcons));
+            localStorage.setItem('highlightVideoHashtags', JSON.stringify({ enabled: settings.highlightVideoHashtags }));
             localStorage.setItem('playerUIScale', JSON.stringify({ scale: settings.playerUIScale }));
 
             if (await updateUserSettings(settings)) {
@@ -1481,6 +1499,8 @@
             document.getElementById('roundedCorners').checked = roundedCorners.enabled !== undefined ? roundedCorners.enabled : false;
             const sidebarSvg = JSON.parse(localStorage.getItem('sidebarSvgIcons') || '{}');
             document.getElementById('sidebarSvgIcons').checked = sidebarSvg.enabled !== undefined ? sidebarSvg.enabled : true;
+            const highlightHashtags = JSON.parse(localStorage.getItem('highlightVideoHashtags') || '{}');
+            document.getElementById('highlightVideoHashtags').checked = highlightHashtags.enabled !== undefined ? highlightHashtags.enabled : true;
             const playerScale = JSON.parse(localStorage.getItem('playerUIScale') || '{}');
             document.getElementById('playerUIScale').value = playerScale.scale !== undefined ? playerScale.scale : 1;
 
@@ -1501,6 +1521,7 @@
                 if (data.relativeDates !== undefined) document.getElementById('relativeDates').checked = data.relativeDates;
                 if (data.roundedCorners !== undefined) document.getElementById('roundedCorners').checked = data.roundedCorners;
                 if (data.sidebarSvgIcons !== undefined) document.getElementById('sidebarSvgIcons').checked = data.sidebarSvgIcons;
+                if (data.highlightVideoHashtags !== undefined) document.getElementById('highlightVideoHashtags').checked = data.highlightVideoHashtags;
                 if (data.playerUIScale !== undefined) document.getElementById('playerUIScale').value = data.playerUIScale;
                 applyPageStyleToBody();
                 document.getElementById('presetSelector').value = 'none';
@@ -1814,6 +1835,7 @@
                 relativeDates: document.getElementById('relativeDates').checked,
                 roundedCorners: document.getElementById('roundedCorners').checked,
                 sidebarSvgIcons: document.getElementById('sidebarSvgIcons').checked,
+                highlightVideoHashtags: document.getElementById('highlightVideoHashtags').checked,
                 playerUIScale: parseFloat(document.getElementById('playerUIScale').value),
                 playlistPageLayout: document.getElementById('playlistPageLayout').value,
                 invertPlaylistOrder: document.getElementById('invertPlaylistOrder').checked,
@@ -1876,6 +1898,7 @@
                     if (config.relativeDates !== undefined) document.getElementById('relativeDates').checked = config.relativeDates;
                     if (config.roundedCorners !== undefined) document.getElementById('roundedCorners').checked = config.roundedCorners;
                     if (config.sidebarSvgIcons !== undefined) document.getElementById('sidebarSvgIcons').checked = config.sidebarSvgIcons;
+                    if (config.highlightVideoHashtags !== undefined) document.getElementById('highlightVideoHashtags').checked = config.highlightVideoHashtags;
                     if (config.playerUIScale !== undefined) document.getElementById('playerUIScale').value = config.playerUIScale;
                     if (config.playlistPageLayout) document.getElementById('playlistPageLayout').value = config.playlistPageLayout;
                     if (config.invertPlaylistOrder !== undefined) document.getElementById('invertPlaylistOrder').checked = config.invertPlaylistOrder;

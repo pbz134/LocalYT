@@ -486,6 +486,10 @@ app.use('/playlist-orders', express.static(path.join(__dirname, 'playlist-orders
 app.use('/favicon.png', express.static(path.join(__dirname, 'favicon.png')));
 app.use('/video_date_cache.json', express.static(path.join(__dirname, 'video_date_cache.json')));
 app.use('/videoresolutions', express.static(path.join(__dirname, 'videoresolutions')));
+// Optional hashtag cache (hashtags.json) — only exists if it was built by an
+// older version of LocalYT-Rev-Files; hashtag.html falls back to a search
+// redirect when this file is missing. Highlighting itself is client-side only.
+app.use('/hashtags.json', express.static(path.join(__dirname, 'hashtags.json')));
 
 // --- DISCORD EMBED ROUTE ---
 app.get('/video.html', (req, res) => {
@@ -3660,7 +3664,11 @@ function scoreVideosServer(pool, freeText) {
     if (!freeText) return pool.map(v => ({ video: v, score: 0, isPriority: false }));
 
     const queryLower = freeText.toLowerCase();
-    const queryTerms = queryLower.split(/\s+/).filter(t => t.length > 0)
+    // Strip leading '#' so "#Tag" queries match "#Tag" in titles ('\b' never
+    // matches between a space and '#', so the raw term would never hit).
+    const queryTerms = queryLower.split(/\s+/)
+        .map(t => t.replace(/^#+/, ''))
+        .filter(t => t.length > 0)
         .map(term => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     const termRegexes = queryTerms.map(term => new RegExp(`\\b(${term})\\b`, 'i'));
 
@@ -5793,6 +5801,6 @@ console.log(`[Transcode] Initialized. Engine: ${getTranscodeConfig().engine}, ` 
     initializeChannelShortLinks();
 
     app.listen(PORT, '0.0.0.0', () => {
-        console.log(`\nServer is running on http://localhost:${PORT}, Public link: https://www.localyt.net`);
+        console.log(`\nServer is running on http://localhost:${PORT}`);
     });
 })();
