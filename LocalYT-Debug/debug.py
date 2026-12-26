@@ -3,6 +3,7 @@ import json
 import shutil
 import subprocess
 import signal
+from datetime import datetime, timedelta
 
 # --- PATH CONFIGURATION ---
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -14,6 +15,7 @@ SESSIONS_DIR = os.path.join(BASE_DIR, 'sessions')
 SERVER_SCRIPT = os.path.join(BASE_DIR, 'server.js')
 USER_PROFILES_DIR = os.path.join(BASE_DIR, 'user-profiles')
 TEMP_UPLOADS_DIR = os.path.join(BASE_DIR, 'temp-uploads')
+BROADCAST_FILE = os.path.join(BASE_DIR, 'LocalYT-Rev-Files', 'broadcast.json')
 
 def clear_screen():
     try:
@@ -907,6 +909,13 @@ def clear_database():
                 json.dump({}, f)
             print(f"  [+] Emptied: playlist_shortlinks.json")
     except: pass
+
+    # Clear any active broadcast message
+    try:
+        if os.path.exists(BROADCAST_FILE):
+            os.remove(BROADCAST_FILE)
+            print("  [+] Cleared: LocalYT-Rev-Files/broadcast.json")
+    except: pass
     
     print("\n[*] Database cleared successfully!\n")
 
@@ -1343,6 +1352,158 @@ def print_stats():
     
     print("=" * 45 + "\n")
 
+# --- BROADCAST MESSAGE TO USERS ---
+
+def parse_expiry_input(raw):
+    """Parse expiry input: bare number = hours, or with suffix (30m / 12h / 2d / 90s)"""
+    raw = str(raw).strip().lower().replace(' ', '')
+    if not raw: return None
+    units = {'s': 1 / 3600, 'm': 1 / 60, 'h': 1, 'd': 24}
+    if raw[-1] in units:
+        try: return float(raw[:-1]) * units[raw[-1]]
+        except ValueError: return None
+    try: return float(raw)  # bare number = hours
+    except ValueError: return None
+
+def format_expiry_hours(hours):
+    """Format an expiry duration in hours as a human-readable string"""
+    total_minutes = int(round(hours * 60))
+    days, rem = divmod(total_minutes, 1440)
+    h, m = divmod(rem, 60)
+    parts = []
+    if days: parts.append(f"{days}d")
+    if h: parts.append(f"{h}h")
+    if m: parts.append(f"{m}m")
+    return ' '.join(parts) if parts else "0m"
+
+def broadcast_new_message():
+    print("\nEnter the message to broadcast (finish with an empty line):")
+    lines = []
+    try:
+        while True:
+            line = input()
+            if line == '': break
+            lines.append(line)
+    except KeyboardInterrupt:
+        print("\nCancelled.\n"); return
+    message = '\n'.join(lines).strip()
+    if not message:
+        print("[-] Empty message. Cancelled.\n"); return
+
+    try:
+        raw = input("Expiry time (bare number = hours, or e.g. 30m / 12h / 2d): ")
+    except KeyboardInterrupt:
+        print("\nCancelled.\n"); return
+    hours = parse_expiry_input(raw)
+    if hours is None or hours <= 0:
+        print("[-] Invalid expiry time. Cancelled.\n"); return
+
+    print("\n--- Preview ---")
+    print(message)
+    print("-" * 15)
+    print(f" Expires:    {format_expiry_hours(hours)} after broadcast")
+    print(" Users will see this popup once on the next page they visit,")
+    print(" and never again after dismissing it (or once it expires).")
+    try:
+        confirm = input("Broadcast this message? (y/n): ")
+    except KeyboardInterrupt:
+        print("\nCancelled.\n"); return
+    if confirm.strip().lower() != 'y':
+        print("Cancelled.\n"); return
+
+    broadcast_at = datetime.now().astimezone().isoformat(timespec='seconds')
+    data = {
+        "message": message,
+        "broadcastAt": broadcast_at,
+        "expiryHours": hours
+    }
+    try:
+        os.makedirs(os.path.dirname(BROADCAST_FILE), exist_ok=True)
+        with open(BROADCAST_FILE, 'w', encoding='utf-8') as f:
+            json.dump(data, f, indent=2)
+        print("\n[+] Broadcast saved!")
+        print(f"    File:         {BROADCAST_FILE}")
+        print(f"    Broadcast at: {broadcast_at}")
+        print(f"    Expires:      {format_expiry_hours(hours)} after broadcast")
+        print("    Users visiting LocalYT will now get the popup once.\n")
+    except Exception as e:
+        print(f"\n[-] Error writing broadcast file: {e}\n")
+
+def show_current_broadcast():
+    if not os.path.exists(BROADCAST_FILE):
+        print("\n[*] No broadcast currently active.\n"); return
+    try:
+        with open(BROADCAST_FILE, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+    except Exception as e:
+        print(f"\n[-] Error reading broadcast file: {e}\n"); return
+
+    print("\n--- CURRENT BROADCAST ---")
+    print(str(data.get('message', '')))
+    print("-" * 25)
+    try:
+        broadcast_at = datetime.fromisoformat(str(data.get('broadcastAt')))
+        hours = float(data.get('expiryHours', 0))
+        expires_at = broadcast_at + timedelta(hours=hours)
+        now = datetime.now(broadcast_at.tzinfo) if broadcast_at.tzinfo else datetime.now()
+        if now >= expires_at:
+            print(f" Status:      EXPIRED ({format_expiry_hours(hours)} after {broadcast_at})")
+        else:
+            remaining = expires_at - now
+            total_secs = int(remaining.total_seconds())
+            d, rem = divmod(total_secs, 86400)
+            h, rem = divmod(rem, 3600)
+            m, s = divmod(rem, 60)
+            human = ' '.join(p for p in [f"{d}d" if d else '', f"{h}h" if h else '', f"{m}m" if m else '', f"{s}s" if s or total_secs < 60 else ''] if p)
+            print(f" Broadcast at: {broadcast_at}")
+            print(f" Expires in:   {human} (at {expires_at})")
+    except Exception as e:
+        print(f" [*] Could not compute expiry: {e}")
+    print(" Users who already dismissed it will not see it again.\n")
+
+def cancel_broadcast():
+    if not os.path.exists(BROADCAST_FILE):
+        print("\n[*] No broadcast to cancel.\n"); return
+    try:
+        confirm = input("Cancel the current broadcast? (y/n): ")
+    except KeyboardInterrupt:
+        print("\nCancelled.\n"); return
+    if confirm.strip().lower() != 'y':
+        print("Cancelled.\n"); return
+    try:
+        os.remove(BROADCAST_FILE)
+        print("[+] Broadcast cancelled. New visitors will no longer see the popup.\n")
+    except Exception as e:
+        print(f"[-] Error deleting broadcast file: {e}\n")
+
+def broadcast_menu():
+    while True:
+        clear_screen()
+        print("=" * 45)
+        print("       Broadcast Message to Users")
+        print("=" * 45)
+        print(" 1. Broadcast a New Message")
+        print(" 2. Show Current Broadcast")
+        print(" 3. Cancel Current Broadcast")
+        print(" ---")
+        print(" 0. Back to Main Menu")
+        print("=" * 45)
+        try:
+            choice = input("Select an option: ").strip()
+        except KeyboardInterrupt:
+            break
+        if choice == '1':
+            broadcast_new_message()
+            input("Press Enter to return...")
+        elif choice == '2':
+            show_current_broadcast()
+            input("Press Enter to return...")
+        elif choice == '3':
+            cancel_broadcast()
+            input("Press Enter to return...")
+        elif choice == '0':
+            break
+
 def main_menu():
     while True:
         try:
@@ -1366,6 +1527,7 @@ def main_menu():
             print(" 14. Re-initiate Cache Scan")
             print(" 15. Reboot Server")
             print(" 16. Log Out All Users")
+            print(" 17. Broadcast Message to Users")
             print(" ---")
             print(" 0.  Exit")
             print("=" * 45)
@@ -1465,6 +1627,9 @@ def main_menu():
             elif choice == '16':
                 logout_all_users()
                 input("Press Enter to return...")
+
+            elif choice == '17':
+                broadcast_menu()
             
             elif choice == '0':
                 print("Exiting..."); break
