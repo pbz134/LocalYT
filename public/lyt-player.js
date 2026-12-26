@@ -114,6 +114,8 @@
             this._recDismissTimer = null;
             this._recThumbVisible = false;
             this._recTriggerTimes = [30, 180];
+            this._recHistory = [];
+            this._recHistoryOpen = false;
             this._endScreenData = null;
             this._endScreenShown = false;
             
@@ -146,7 +148,7 @@
             this._eqSaveTimer = null; // for debouncing server saves
 
             // Current LYT Player version
-            this.version = 'v3.0.0'; // Current LYT Player version
+            this.version = 'v3.1.0'; // Current LYT Player version
             
             // Speed options
             this.speedOptions = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
@@ -1251,6 +1253,132 @@
 
                     .lyt_thumb_title:hover {
                         color: #3ea6ff;
+                    }
+
+                    /* ===== RECOMMENDATION HISTORY ===== */
+                    .lyt_rec_history_btn {
+                        position: absolute;
+                        top: 12px;
+                        right: 12px;
+                        width: 23px;
+                        height: 23px;
+                        border-radius: 50%;
+                        border: 1.5px solid rgba(255, 255, 255, 0.8);
+                        background: rgba(0, 0, 0, 0.55);
+                        color: #fff;
+                        font-size: 13px;
+                        font-style: italic;
+                        font-family: 'Times New Roman', serif;
+                        cursor: pointer;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        line-height: 1;
+                        padding: 0;
+                        z-index: 24;
+                        opacity: 0;
+                        visibility: hidden;
+                        pointer-events: none;
+                        transition: opacity 0.2s ease, visibility 0.2s ease, background 0.15s, transform 0.15s;
+                    }
+
+                    .lyt_rec_history_btn:hover {
+                        background: rgba(0, 0, 0, 0.8);
+                        transform: scale(1.08);
+                    }
+
+                    /* Only visible once at least one popup has collapsed AND the player UI is shown */
+                    .fluid_video_wrapper.lyt_active .lyt_rec_history_btn.lyt_has_history {
+                        opacity: 1;
+                        visibility: visible;
+                        pointer-events: auto;
+                    }
+
+                    .lyt_rec_history_panel {
+                        position: absolute;
+                        top: 43px;
+                        right: 12px;
+                        display: flex;
+                        flex-direction: column;
+                        gap: 8px;
+                        align-items: stretch;
+                        width: 340px;
+                        max-width: calc(100% - 24px);
+                        max-height: calc(100% - 60px);
+                        overflow-x: hidden;
+                        overflow-y: auto;
+                        padding: 2px;
+                        z-index: 24;
+                        opacity: 0;
+                        visibility: hidden;
+                        transform: translateY(-8px);
+                        pointer-events: none;
+                        transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
+                    }
+
+                    .lyt_rec_history_panel.lyt_rec_history_show {
+                        opacity: 1;
+                        visibility: visible;
+                        transform: translateY(0);
+                        pointer-events: auto;
+                    }
+
+                    /* Panel hides together with the rest of the player UI */
+                    .fluid_video_wrapper:not(.lyt_active) .lyt_rec_history_panel {
+                        opacity: 0;
+                        visibility: hidden;
+                        pointer-events: none;
+                    }
+
+                    .lyt_rec_history_item {
+                        display: flex;
+                        align-items: center;
+                        gap: 8px;
+                        background: rgba(255, 255, 255, 0.95);
+                        color: #000;
+                        padding: 6px 10px 6px 6px;
+                        font-family: 'Roboto', 'Arial', sans-serif;
+                        font-size: 12px;
+                        box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+                        border-radius: 2px;
+                        cursor: pointer;
+                        width: 100%;
+                        box-sizing: border-box;
+                    }
+
+                    .lyt_rec_history_item:hover {
+                        background: #ffffff;
+                    }
+
+                    .lyt_rec_history_item img {
+                        width: 64px;
+                        height: 36px;
+                        object-fit: cover;
+                        flex-shrink: 0;
+                        border-radius: 2px;
+                        display: block;
+                    }
+
+                    .lyt_rec_history_item_text {
+                        overflow: hidden;
+                        text-overflow: ellipsis;
+                        white-space: nowrap;
+                        flex: 1;
+                        min-width: 0;
+                    }
+
+                    .lyt_rec_history_item_text .lyt_rec_prefix {
+                        color: #888;
+                        font-size: 10px;
+                    }
+
+                    .lyt_rec_history_item_text .lyt_rec_title {
+                        color: #000;
+                        font-weight: 500;
+                    }
+
+                    .lyt_rec_history_item:hover .lyt_rec_title {
+                        color: #065fd4;
                     }
                     
                     /* ===== END SCREEN GRID ===== */
@@ -2583,6 +2711,10 @@
                     <div class="lyt_thumb_title"></div>
                 </div>
 
+                <!-- Recommendation History (appears after a popup has collapsed) -->
+                <button class="lyt_rec_history_btn" title="Recommendation history">i</button>
+                <div class="lyt_rec_history_panel"></div>
+
                 <div class="lyt_controls_container">
                     <!-- Progress Bar -->
                     <div class="lyt_progress_container">
@@ -2747,7 +2879,11 @@
                 recThumbnail: this.wrapper.querySelector('.lyt_recommendation_thumbnail'),
                 recThumbImg: this.wrapper.querySelector('.lyt_thumb_img'),
                 recThumbTitle: this.wrapper.querySelector('.lyt_thumb_title'),
-                recThumbClose: this.wrapper.querySelector('.lyt_thumb_close')
+                recThumbClose: this.wrapper.querySelector('.lyt_thumb_close'),
+
+                // Recommendation history
+                recHistoryBtn: this.wrapper.querySelector('.lyt_rec_history_btn'),
+                recHistoryPanel: this.wrapper.querySelector('.lyt_rec_history_panel')
             };
             
             this.buildSpeedMenu();
@@ -3821,6 +3957,8 @@
                 this._recThumbVisible = false;
                 this.dom.recPopup.classList.remove('lyt_rec_slide_in');
                 this.dom.recThumbnail.classList.remove('lyt_rec_thumb_show');
+                // New source: clear the recommendation popup history
+                this.hideRecHistoryPanel(true);
                 this._endScreenShown = false;
                 this.hideEndScreen();
                 
@@ -3936,6 +4074,23 @@
                 e.stopPropagation();
                 if (this._recData) {
                     window.location.href = `video.html?src=${encodeURIComponent(this._recData.path)}`;
+                }
+            });
+
+            // History button: toggle the horizontal panel of shown popups
+            this.dom.recHistoryBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.toggleRecHistoryPanel();
+            });
+
+            // History panel item click: open that recommended video
+            this.dom.recHistoryPanel.addEventListener('click', (e) => {
+                const item = e.target.closest('.lyt_rec_history_item');
+                if (!item) return;
+                e.stopPropagation();
+                const path = decodeURIComponent(item.dataset.path || '');
+                if (path) {
+                    window.location.href = `video.html?src=${encodeURIComponent(path)}`;
                 }
             });
 
@@ -4086,6 +4241,9 @@
             this.dom.recThumbImg.src = this.buildThumbnailUrl(video.path);
             this.dom.recThumbTitle.textContent = video.displayName;
 
+            // Record this popup so it can be reopened from the history button
+            this._recordRecommendation(video);
+
             // Slide in
             this.dom.recPopup.classList.add('lyt_rec_slide_in');
 
@@ -4111,6 +4269,12 @@
             this.dom.recPopup.classList.remove('lyt_rec_slide_in');
             this.hideRecommendationThumbnail();
 
+            // Once a popup has collapsed, keep an encircled i button in the top
+            // right (while the player UI is visible) to reopen the popup(s)
+            if (this._recHistory.length > 0) {
+                this.dom.recHistoryBtn.classList.add('lyt_has_history');
+            }
+
             // Track dismissal and allow next recommendation
             this._recTriggered = false;
             this._recShownCount++;
@@ -4132,6 +4296,64 @@
         hideRecommendationThumbnail() {
             this._recThumbVisible = false;
             this.dom.recThumbnail.classList.remove('lyt_rec_thumb_show');
+        }
+
+        /**
+         * Record a shown recommendation popup in the history (deduped by path)
+         * and rebuild the history panel.
+         */
+        _recordRecommendation(video) {
+            if (!video || !video.path) return;
+            if (this._recHistory.some(item => item.path === video.path)) return;
+            this._recHistory.push({
+                path: video.path,
+                title: video.displayName || video.path,
+                thumbUrl: this.buildThumbnailUrl(video.path)
+            });
+            this._renderRecHistoryPanel();
+        }
+
+        /**
+         * Rebuild the horizontal history panel from _recHistory.
+         */
+        _renderRecHistoryPanel() {
+            const escapeHtml = (s) => String(s)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+
+            this.dom.recHistoryPanel.innerHTML = this._recHistory.map(item => `
+                <div class="lyt_rec_history_item" data-path="${encodeURIComponent(item.path)}" title="${escapeHtml(item.title)}">
+                    <img src="${item.thumbUrl}" alt="">
+                    <div class="lyt_rec_history_item_text">
+                        <span class="lyt_rec_prefix">Recommended: </span><span class="lyt_rec_title">${escapeHtml(item.title)}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        /**
+         * Show/hide the horizontal panel of previously shown popups.
+         */
+        toggleRecHistoryPanel() {
+            if (this._recHistory.length === 0) return;
+            this._recHistoryOpen = !this._recHistoryOpen;
+            this.dom.recHistoryPanel.classList.toggle('lyt_rec_history_show', this._recHistoryOpen);
+        }
+
+        /**
+         * Hide the history panel (and clear the history, used on new source).
+         */
+        hideRecHistoryPanel(clearHistory = false) {
+            this._recHistoryOpen = false;
+            this.dom.recHistoryPanel.classList.remove('lyt_rec_history_show');
+            if (clearHistory) {
+                this._recHistory = [];
+                this.dom.recHistoryPanel.innerHTML = '';
+                this.dom.recHistoryBtn.classList.remove('lyt_has_history');
+            }
         }
 
         /**
