@@ -8,6 +8,13 @@
       "tags": ["Documentary", "History", "Geography", "Science", "Education"]
     },
     {
+      "name": "Splatoon Rule",
+      "match_type": "contains",
+      "match_value": "splatoon",
+      "case_sensitive": false,
+      "tags": ["Nintendo", "Gaming", "Splatoon"]
+    },
+    {
       "name": "Tetris Rule",
       "match_type": "contains",
       "match_value": "tetris",
