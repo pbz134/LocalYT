@@ -811,6 +811,10 @@ app.use(cookieParser());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// ---- tinyasr: live captions + subtitle generation (LocalYT-Rev-Files/tinyasr) ----
+const createAsrRouter = require('./LocalYT-Rev-Files/tinyasr/node/lyt-asr.js');
+app.use('/asr', createAsrRouter());
+
 app.use(session({
     store: new FileStore({
         path: sessionsDir,
@@ -5801,6 +5805,6 @@ console.log(`[Transcode] Initialized. Engine: ${getTranscodeConfig().engine}, ` 
     initializeChannelShortLinks();
 
     app.listen(PORT, '0.0.0.0', () => {
-        console.log(`\nServer is running on http://localhost:${PORT}`);
+        console.log(`\nServer is running on http://localhost:${PORT}, Public link: https://www.localyt.net`);
     });
 })();

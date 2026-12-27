@@ -1,6 +1,6 @@
 /**
  * LYT Player (LocalYT Player)
- * A lightweight, custom video player built from scratch.
+ * A lightweight, custom video player built on top of Fluid Player.
  * Compatible with the LocalYT CSS framework.
  */
 
@@ -1263,9 +1263,9 @@
                         width: 23px;
                         height: 23px;
                         border-radius: 50%;
-                        border: 1.5px solid rgba(0, 0, 0, 0.8);
-                        background: rgba(255, 255, 255, 0.85);
-                        color: #000;
+                        border: 1.5px solid rgba(255, 255, 255, 0.8);
+                        background: rgba(0, 0, 0, 0.55);
+                        color: #fff;
                         font-size: 13px;
                         font-style: italic;
                         font-family: 'Times New Roman', serif;
@@ -1283,7 +1283,7 @@
                     }
 
                     .lyt_rec_history_btn:hover {
-                        background: rgba(255, 255, 255, 0.98);
+                        background: rgba(0, 0, 0, 0.8);
                         transform: scale(1.08);
                     }
 
@@ -4928,7 +4928,7 @@
             }
             
             if (trackIndex >= 0 && tracks[trackIndex]) {
-                tracks[trackIndex].mode = 'showing';
+                tracks[trackIndex].mode = 'hidden'; // LYT overlay only; no browser captions
                 const trackElements = this.video.querySelectorAll('track');
                 if (trackElements[trackIndex] && trackElements[trackIndex].kind === 'metadata') {
                     trackElements[trackIndex].kind = 'subtitles';
@@ -4987,10 +4987,6 @@
             
             const track = this.video.textTracks[this.currentTrackIndex];
             if (!track) return;
-            
-            if (track.mode !== 'showing') {
-                track.mode = 'showing';
-            }
             
             const activeCues = track.activeCues;
             let html = '';
