@@ -1263,9 +1263,9 @@
                         width: 23px;
                         height: 23px;
                         border-radius: 50%;
-                        border: 1.5px solid rgba(255, 255, 255, 0.8);
-                        background: rgba(0, 0, 0, 0.55);
-                        color: #fff;
+                        border: 1.5px solid rgba(0, 0, 0, 0.8);
+                        background: rgba(255, 255, 255, 0.85);
+                        color: #000;
                         font-size: 13px;
                         font-style: italic;
                         font-family: 'Times New Roman', serif;
@@ -1283,7 +1283,7 @@
                     }
 
                     .lyt_rec_history_btn:hover {
-                        background: rgba(0, 0, 0, 0.8);
+                        background: rgba(255, 255, 255, 0.98);
                         transform: scale(1.08);
                     }
 
