@@ -39,14 +39,17 @@ import datetime
 import filecmp
 from pathlib import Path
 
+from dbstate import (
+    ROOT_DIR, VIDEOS_DIR, VIDEO_EXTENSIONS,
+    SNAPSHOT_META_DIRS, CHANNEL_META_FILES,
+    _snapshot_tree, snapshot_channel, discover_channels,
+    pending_exists, load_pending,
+)
+
 SCRIPT_DIR   = Path(__file__).resolve().parent
-ROOT_DIR     = SCRIPT_DIR.parent
-VIDEOS_DIR   = ROOT_DIR / "videos"
 
 CACHE_FILE    = ROOT_DIR / "metadata_cache.json"
 VERSIONS_FILE = ROOT_DIR / "metadata_cache_versions.json"
-
-VIDEO_EXTENSIONS = ('.mp4', '.mkv', '.mp3', '.avi', '.mov', '.wmv', '.flv', '.webm')
 
 
 def log(msg):
@@ -107,121 +110,12 @@ def build_channel_index(channel_name):
 # ---------------------------------------------------------------------------
 # Fingerprint — cheap change detection (stat only, no file reads)
 #
-# The videos/ folder alone cannot detect edits to metadata files (filedates,
-# viewcounts, filenames, ...), so every folder the cache consumes below is
-# fingerprinted too. The create* generators skip existing files, so unchanged
-# runs never bump mtimes — a changed mtime really means changed content.
+# The fingerprinting helpers (_snapshot_tree, snapshot_channel, the folder
+# lists) now live in dbstate.py so that EVERY pipeline script compares the
+# exact same per-channel fingerprints. Inside a full update run the pending
+# db_changes.json (written by `dbstate.py --detect` at the start of the run)
+# is reused instead of walking the whole database a second time.
 # ---------------------------------------------------------------------------
-
-# Metadata folders scanned per channel. Keep in sync with build_channel_index().
-SNAPSHOT_META_DIRS = (
-    'filenames', 'filedates', 'viewcounts', 'videolengths',
-    'videostats', 'videoresolutions', 'comments', 'livechats',
-    'subtitles', 'thumbnails', 'thumbnails-small',
-)
-
-# Channel-level files consumed by scan_channel_meta()/scan_channel_meta flags.
-CHANNEL_META_FILES = (
-    'channelpic/{c}.jpg', 'channelbanner/{c}.jpg',
-    'channeldesc/{c}.txt', 'channeltags/{c}.txt',
-    'subcount/{c}.txt', 'subcount/fuzzy/{c}.txt',
-    'channelstats/{c}.json',
-)
-
-
-def _snapshot_tree(dir_path):
-    """Stat-only fingerprint of a subtree: {mtime: newest ns, size: bytes, count: files}.
-
-    Returns None when the folder does not exist or is empty."""
-    total_size = 0
-    count = 0
-    max_mtime = 0
-
-    def walk(path):
-        nonlocal total_size, count, max_mtime
-        try:
-            entries = list(os.scandir(path))
-        except OSError:
-            return
-        for entry in entries:
-            if entry.name.startswith('._'):
-                continue
-            try:
-                if entry.is_dir(follow_symlinks=False):
-                    walk(entry.path)
-                else:
-                    # On NTFS, entry.stat() is served from the readdir cache — free
-                    st = entry.stat(follow_symlinks=False)
-                    total_size += st.st_size
-                    count += 1
-                    if st.st_mtime_ns > max_mtime:
-                        max_mtime = st.st_mtime_ns
-            except OSError:
-                pass
-
-    walk(dir_path)
-    if count == 0:
-        return None
-    return {'mtime': max_mtime, 'size': total_size, 'count': count}
-
-
-def snapshot_channel(channel_dir):
-    """Full fingerprint of one channel: videos folder + all metadata folders
-    + channel-level meta files. Channels are equal iff nothing the cache reads
-    has changed."""
-    try:
-        st = channel_dir.stat()
-    except OSError:
-        return None
-    if not channel_dir.name or channel_dir.name.startswith('.'):
-        return None
-
-    # videos/ — only video files count (as before)
-    total_size = 0
-    count = 0
-
-    def walk_videos(dir_path):
-        nonlocal total_size, count
-        try:
-            entries = list(os.scandir(dir_path))
-        except OSError:
-            return
-        for entry in entries:
-            if entry.name.startswith('._'):
-                continue
-            try:
-                if entry.is_dir(follow_symlinks=False):
-                    walk_videos(entry.path)
-                elif entry.name.lower().endswith(VIDEO_EXTENSIONS):
-                    total_size += entry.stat(follow_symlinks=False).st_size
-                    count += 1
-            except OSError:
-                pass
-
-    walk_videos(channel_dir)
-
-    snap = {
-        'videos': {'mtime': st.st_mtime_ns, 'size': total_size, 'count': count},
-        'meta':   {},
-        'chmeta': {},
-    }
-
-    base = ROOT_DIR
-    for d in SNAPSHOT_META_DIRS:
-        s = _snapshot_tree(base / d / channel_dir.name)
-        if s is not None:
-            snap['meta'][d] = s
-
-    c = channel_dir.name
-    for pattern in CHANNEL_META_FILES:
-        p = base / pattern.format(c=c)
-        try:
-            fst = p.stat()
-        except OSError:
-            continue
-        snap['chmeta'][pattern.format(c=c)] = [fst.st_mtime_ns, fst.st_size]
-
-    return snap
 
 
 # ---------------------------------------------------------------------------
@@ -402,19 +296,9 @@ def save_json(path, data):
     os.replace(tmp, path)
 
 
-def discover_channels():
-    if not VIDEOS_DIR.exists():
-        return []
-    return sorted(
-        d for d in VIDEOS_DIR.iterdir()
-        if d.is_dir() and not d.name.startswith('.')
-    )
-
-
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
-
 def main():
     ap = argparse.ArgumentParser(description="Build/update metadata_cache.json (incremental)")
     ap.add_argument('-c', '--channel', help="Rescan only this channel and merge into existing cache")
@@ -447,20 +331,28 @@ def main():
     for key in ('videos', 'channels', 'playlists'):
         old_cache.setdefault(key, {})
 
-    # ---- 2. Snapshot every channel ----
+    # ---- 2. Snapshot every channel (or reuse the run-start pending set) ----
     all_channel_dirs = discover_channels()
-    log(f"Snapshotting {len(all_channel_dirs)} channel folder(s)...")
 
-    current_snapshots = {}
-    for i, ch_dir in enumerate(all_channel_dirs, 1):
-        snap = snapshot_channel(ch_dir)
-        if snap is not None:
-            current_snapshots[ch_dir.name] = snap
-        if i % 100 == 0 or i == len(all_channel_dirs):
-            sys.stdout.write(f"\r  {i}/{len(all_channel_dirs)}")
-            sys.stdout.flush()
-    sys.stdout.write("\r" + " " * 40 + "\r")
-    sys.stdout.flush()
+    using_pending = (pending_exists() and not args.force and args.channel is None)
+    pending = load_pending() if using_pending else None
+
+    if pending is not None:
+        log(f"Using pending change set from dbstate.py "
+            f"({len(pending.get('changed', []))} changed, {len(pending.get('removed', []))} removed)")
+        current_snapshots = pending.get('snapshot', {})
+    else:
+        log(f"Snapshotting {len(all_channel_dirs)} channel folder(s)...")
+        current_snapshots = {}
+        for i, ch_dir in enumerate(all_channel_dirs, 1):
+            snap = snapshot_channel(ch_dir)
+            if snap is not None:
+                current_snapshots[ch_dir.name] = snap
+            if i % 100 == 0 or i == len(all_channel_dirs):
+                sys.stdout.write(f"\r  {i}/{len(all_channel_dirs)}")
+                sys.stdout.flush()
+        sys.stdout.write("\r" + " " * 40 + "\r")
+        sys.stdout.flush()
 
     # ---- 3. Classify ----
     target = args.channel
@@ -471,7 +363,10 @@ def main():
     to_scan          = []
     removed_channels = []
 
-    if target:
+    if using_pending:
+        to_scan          = [c for c in pending.get('changed', []) if c in current_snapshots]
+        removed_channels = list(pending.get('removed', []))
+    elif target:
         to_scan.append(target)
         # Also pick up any genuinely-new channels so -c doesn't leave drift behind
         for name in current_snapshots:
@@ -557,7 +452,13 @@ def main():
         'playlists': merged_playlists,
     }
     save_json(cache_path,    out)
+
+    # Always (re)write the fingerprint baseline: in pending mode this stores the
+    # run-START snapshot, which is what generate_home_previews.py compares its
+    # manifest against so changed channels get fresh previews. `dbstate.py
+    # --commit` at the end of the run overwrites this with the true end state.
     save_json(versions_path, current_snapshots)
+    log(f"  {versions_path}")
 
     size_mb = cache_path.stat().st_size / (1024 * 1024)
     log(f"\nWrote {len(merged_videos):,} videos, {len(merged_channels)} channels, "

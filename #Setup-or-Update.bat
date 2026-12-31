@@ -71,6 +71,12 @@ if defined MISSING_TOOLS (
 echo All required FFmpeg tools are available.
 echo.
 
+echo Detecting changed channels since last update...
+"%~dp0venv\python.exe" "%~dp0LocalYT-Rev-Files\dbstate.py" --detect
+for /f "usebackq delims=" %%i in (`"%~dp0venv\python.exe" "%~dp0LocalYT-Rev-Files\dbstate.py" --count`) do set "CHANGED_COUNT=%%i"
+echo Changed/new channels: !CHANGED_COUNT!
+echo.
+
 :: Clear variables first, will be read from file or prompt
 set "SEEKBAR_PREVIEWS="
 set "SUBTITLES="
@@ -335,6 +341,11 @@ echo Calculating total channel view counts and archived date...
 %PY_WRAP% .\LocalYT-Rev-Files\createChannelstats.py
 
 :: Video Tagging Section (embedding model)
+:: Skipped entirely when no channel changed (nothing new to tag).
+if "!CHANGED_COUNT!"=="0" (
+    echo No channels changed - skipping Algorithm tagging...
+    goto continue_after_algorithm
+)
 echo Running Algorithm setup...
 
 REM Step 1: Run create-filename-list.py from Algorithm directory
@@ -399,6 +410,7 @@ cd ..
 echo Cleaning up...
 taskkill /F /IM llama-server.exe >nul 2>&1
 
+:continue_after_algorithm
 echo Continuing with other tasks...
 
 echo Organizing playlist metadata...
@@ -419,7 +431,7 @@ echo Generating playlist order files...
 echo Generating small thumbnails...
 %PY_WRAP% .\LocalYT-Rev-Files\createSmallThumbnails.py
 
-echo Generationg video resolution + codec files...
+echo Generating video resolution + codec files...
 %PY_WRAP% .\LocalYT-Rev-Files\createVideoresolutions.py
 
 echo Generating filedate cache...
@@ -442,6 +454,9 @@ if /i "!SEEKBAR_PREVIEWS!"=="yes" (
     echo Skipping seek bar previews...
 )
 
+echo.
+echo Committing channel change state...
+"%~dp0venv\python.exe" "%~dp0LocalYT-Rev-Files\dbstate.py" --commit
 echo.
 echo =============================================================================
 echo All metadata, thumbnails and playlists generated. Server is ready for launch.
