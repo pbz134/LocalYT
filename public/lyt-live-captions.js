@@ -21,7 +21,13 @@
  *      exists, otherwise with its own AudioContext.
  *
  * Configuration (optional, set before this script runs):
- *   window.LYT_ASR = { server: '/asr', lang: 'en', autoEnable: true };
+ *   window.LYT_ASR = { server: '/asr', lang: 'en', autoEnable: false };
+ *
+ * Transcription is strictly opt-in: nothing is sent to /asr and no server-side
+ * transcription is triggered until the user selects the "Live Captions (ASR)"
+ * track in the subtitle menu (or via the subtitle button / C key). Selecting
+ * another track or "Off" stops the session again. autoEnable only exists as a
+ * legacy opt-out-free mode for embeds; it never overrides a manual choice.
  */
 (function (global) {
     'use strict';
@@ -30,7 +36,7 @@
         // lang 'auto': subtitle generation hears the language and picks the right
         // model (de/ja/zh/…); live captions start in English and switch as soon
         // as the language is known. Set window.LYT_ASR.lang to force one.
-        { server: '/asr', lang: 'auto', autoEnable: true, chunkMs: 700, prefetch: true },
+        { server: '/asr', lang: 'auto', autoEnable: false, chunkMs: 700, prefetch: true },
         global.LYT_ASR || {}
     );
 
@@ -89,13 +95,69 @@
             sending: false,
             track: null,
             partialCue: null,
+            enabled: false,      // user deliberately selected the ASR track
+            userTouched: false,  // user has used the subtitle controls at least once
             failed: false,
             lastVT: 0,
             menuBuilt: false,
             fallbackTried: false,
         };
+        var origSetTrack = null; // unpatched player.setSubtitleTrack (for our own calls)
         video.__lytAsr = st;
         video.dataset.lytAsr = '1';
+
+
+        // ---------- user selection drives everything ----------
+        // The player's subtitle menu / button / C key all funnel through
+        // player.setSubtitleTrack. Patch it once so selecting the ASR track
+        // starts transcription and selecting another track (or Off) stops it.
+        // Nothing is transcribed until the user picks the ASR track.
+
+        function ourIndex() {
+            var t = (!st.removed && st.track) ? st.track : null;
+            if (!t) return -1;
+            return Array.prototype.indexOf.call(video.textTracks, t);
+        }
+
+        function onTrackSelected(idx) {
+            if (st.removed) return;
+            st.userTouched = true;
+            var t = idx >= 0 ? video.textTracks[idx] : null;
+            if (t && isOurTrack(t)) {
+                st.enabled = true;
+                st.failed = false; // allow a fresh session after an earlier error
+                startPrefetch();   // exact captions ahead of playback (user asked for it)
+                if (!st.session && !video.paused && video.currentTime > 0) startSession();
+            } else if (st.enabled) {
+                // another track or "Off": stop transcribing immediately
+                st.enabled = false;
+                clearPartial();
+                stopSession(true);
+            }
+        }
+
+        if (st.player) {
+            // An empty programmatic track reports no cues, so the player would
+            // hide it in the menu and refuse to select it. The ASR track is
+            // always selectable — it fills up once transcription runs.
+            if (typeof st.player.hasTrackContent === 'function' && !st.player.__lytAsrHc) {
+                st.player.__lytAsrHc = true;
+                var origHc = st.player.hasTrackContent.bind(st.player);
+                st.player.hasTrackContent = function (t) {
+                    if (t && t.__lytAsrTrack && !st.removed) return true;
+                    return origHc(t);
+                };
+            }
+            if (typeof st.player.setSubtitleTrack === 'function' && !st.player.__lytAsrSt) {
+                st.player.__lytAsrSt = true;
+                origSetTrack = st.player.setSubtitleTrack.bind(st.player);
+                st.player.setSubtitleTrack = function (idx) {
+                    var res = origSetTrack(idx);
+                    try { onTrackSelected(idx); } catch (e) { console.warn('[lyt-asr]', e); }
+                    return res;
+                };
+            }
+        }
 
         // ---------- transport ----------
 
@@ -188,22 +250,29 @@
             }
         };
 
+        // Create the (initially empty, hidden) ASR track up front so it shows
+        // up in the subtitle menu and can be opted into at any time — even
+        // before a single cue exists. The native-track scan further down
+        // removes it again when the video already ships its own subtitles.
+        ensureTrack();
+        st.refreshMenu();
+
         function maybeEnable() {
             if (st.removed) return;
             var track = ensureTrack();
             if (!track) return;
-            st.refreshMenu(); // make the track visible/selectable in the menu either way
-            if (!CFG.autoEnable || track.mode === 'showing') return;
-            // Don't fight the user: only auto-enable if nothing else is selected.
-            var anyShowing = false;
-            for (var i = 0; i < video.textTracks.length; i++) {
-                if (video.textTracks[i] !== track && video.textTracks[i].mode === 'showing') anyShowing = true;
+            st.refreshMenu(); // keep the track visible/selectable in the menu either way
+            if (!st.enabled) {
+                // Legacy autoEnable: auto-select once, but never fight the user —
+                // as soon as they touch the subtitle controls, their choice wins.
+                if (!CFG.autoEnable || st.userTouched) return;
+                st.enabled = true;
             }
-            if (anyShowing) return;
-            if (st.player && typeof st.player.setSubtitleTrack === 'function') {
-                var idx = Array.prototype.indexOf.call(video.textTracks, track);
-                if (idx >= 0) st.player.setSubtitleTrack(idx);
-            } else {
+            if (st.player && typeof origSetTrack === 'function') {
+                var idx = ourIndex();
+                if (idx < 0 || st.player.currentTrackIndex === idx) return;
+                origSetTrack(idx); // bypass our wrapper: not a user action
+            } else if (track.mode !== 'showing') {
                 track.mode = 'showing';
             }
         }
@@ -304,13 +373,16 @@
 
         function startPrefetch() {
             if (st.removed || st.prefetchTried || CFG.prefetch === false) return;
-            st.prefetchTried = true;
             var src = video.currentSrc || video.src || '';
-            if (!src || /^(blob|data):/i.test(src)) return;
+            if (!src || /^(blob|data):/i.test(src)) return; // metadata not ready — retried on 'playing'
             var u;
             try { u = new URL(src, location.href); } catch (e) { return; }
-            if (u.origin !== location.origin || !/^\/videos\//i.test(u.pathname)) return;
-            if (!(video.duration > 0) || !isFinite(video.duration)) return; // live stream
+            if (u.origin !== location.origin || !/^\/videos\//i.test(u.pathname)) {
+                st.prefetchTried = true; // never a LocalYT video — don't retry
+                return;
+            }
+            if (!(video.duration > 0) || !isFinite(video.duration)) return; // metadata not ready / live stream
+            st.prefetchTried = true;
             st.prefetchUrl = u.pathname;
             api('/generate-subtitles', {
                 method: 'POST',
@@ -413,9 +485,9 @@
         }
 
         function handleAudio(ev) {
-            if (st.removed || st.prefetched) return;
+            if (st.removed || st.prefetched || !st.enabled) return;
             if (!st.session && !st.failed) {
-                // lazy start when playback begins
+                // lazy start once playback is underway (opted in via the menu)
                 if (!video.paused && video.currentTime > 0) startSession();
             }
             if (!st.session || st.sending) return;
@@ -647,7 +719,9 @@
             if (st.removed) return;
             st.failed = false;
             capture();
-            startPrefetch();
+            // Only fetch exact captions when the user actually enabled the ASR
+            // track — opening a video must not trigger server transcription.
+            if (st.enabled) startPrefetch();
         }
 
         function onSeeking() {

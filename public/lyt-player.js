@@ -4950,8 +4950,11 @@
             } else {
                 this.updateSubtitlesDisplay();
             }
+
+            // Keep the gear-menu value in sync (was stuck on "Off" before).
+            this.updateMainMenuValues();
         }
-        
+
         /**
          * Check if a text track has actual subtitle content (cues).
          * Empty WEBVTT files will have no cues even after loading.
