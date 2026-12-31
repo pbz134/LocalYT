@@ -4,6 +4,8 @@ import sys
 import unicodedata
 from pathlib import Path
 
+from dbstate import changed_channel_set, scan_roots_for_channels
+
 def get_progress_bar(current, total, width=20):
     """Generate a simple progress bar string."""
     if total == 0:
@@ -249,19 +251,25 @@ def main():
     ]
     
     # Pre-scan all directories for total count
+    # Incremental: only channels that changed since the last update run
     sys.stdout.write("Scanning filenames...".ljust(70) + "\r")
     sys.stdout.flush()
-    
+
+    changed = changed_channel_set()
+    if changed is not None:
+        print(f"dbstate: scanning {len(changed)} changed channel(s) instead of the whole database.   ", end="\r")
+
     total_items_all = 0
     dirs_to_process = []
-    
+
     for directory in directories:
         dir_path = root_dir / directory
         if dir_path.exists() and dir_path.is_dir():
-            items = collect_items_to_process(str(dir_path))
-            if items:
-                dirs_to_process.append((str(dir_path), directory, len(items)))
-                total_items_all += len(items)
+            for scan_path in scan_roots_for_channels(root_dir, directory, changed):
+                items = collect_items_to_process(str(scan_path))
+                if items:
+                    dirs_to_process.append((str(scan_path), directory, len(items)))
+                    total_items_all += len(items)
     
     if total_items_all == 0:
         print("No problematic filenames found.                            ")

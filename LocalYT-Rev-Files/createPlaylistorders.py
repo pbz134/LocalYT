@@ -13,6 +13,8 @@ import json
 import sys
 from pathlib import Path
 
+from dbstate import changed_channel_set
+
 # Video file extensions (same as used in the server)
 VIDEO_EXTENSIONS = ('.mp4', '.mp3', '.mkv', '.avi', '.mov', '.wmv', '.flv', '.webm', '.flac', '.wav')
 
@@ -131,6 +133,15 @@ def generate_playlist_orders(videos_dir, output_dir, force_overwrite=False):
     if not channels:
         print("No channels found.")
         return
+
+    # Incremental: only channels that changed since the last update run
+    changed = changed_channel_set()
+    if changed is not None:
+        channels = [c for c in channels if c in changed]
+        print(f"dbstate: processing {len(channels)} changed channel(s) instead of the whole database.   ", end="\r")
+        if not channels:
+            print("No changed channels — nothing to do.                                        ")
+            return
 
     # Pre-scan to find all playlists for progress tracking
     sys.stdout.write("Scanning for playlists...".ljust(70) + "\r")

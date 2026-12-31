@@ -339,7 +339,8 @@ def main():
 
     if pending is not None:
         log(f"Using pending change set from dbstate.py "
-            f"({len(pending.get('changed', []))} changed, {len(pending.get('removed', []))} removed)")
+            f"({len(pending.get('changed', []))} changed, {len(pending.get('removed', []))} removed) "
+            f"— no full snapshot walk needed")
         current_snapshots = pending.get('snapshot', {})
     else:
         log(f"Snapshotting {len(all_channel_dirs)} channel folder(s)...")

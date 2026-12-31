@@ -2,6 +2,8 @@ import os
 import sys
 from pathlib import Path
 
+from dbstate import changed_channel_set, scan_roots_for_channels
+
 def get_progress_bar(current, total, width=20):
     """Generate a simple progress bar string."""
     if total == 0:
@@ -55,15 +57,15 @@ def rename_files():
     sys.stdout.flush()
     
     files_to_check = []
+    # Incremental: only look at channels that changed since the last update run
+    changed = changed_channel_set()
+    if changed is not None:
+        print(f"dbstate: scanning {len(changed)} changed channel(s) instead of the whole database.   ", end="\r")
     for folder_name in folders_to_scan:
-        folder_path = base_dir / folder_name
-        
-        if not folder_path.exists():
-            continue
-        
-        for root, dirs, files in os.walk(folder_path):
-            for filename in files:
-                files_to_check.append((Path(root), filename))
+        for scan_path in scan_roots_for_channels(base_dir, folder_name, changed):
+            for root, dirs, files in os.walk(scan_path):
+                for filename in files:
+                    files_to_check.append((Path(root), filename))
     
     total_files = len(files_to_check)
     

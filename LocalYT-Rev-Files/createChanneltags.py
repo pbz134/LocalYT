@@ -2,6 +2,8 @@ import os
 from collections import Counter
 from tqdm import tqdm
 
+from dbstate import changed_channel_set
+
 def generate_channel_tags():
     # Determine paths dynamically based on the script's location
     script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -17,6 +19,12 @@ def generate_channel_tags():
 
     # Get a list of all channel directories first so tqdm knows the total count
     channels = [d for d in os.listdir(videos_dir) if os.path.isdir(os.path.join(videos_dir, d))]
+
+    # Incremental: only channels that changed since the last update run
+    # (the skip-if-exists check below already protects finished channels)
+    changed = changed_channel_set()
+    if changed is not None:
+        channels = [c for c in channels if c in changed]
 
     # Process each channel with a single-line progress bar
     for channel_name in tqdm(channels, desc="Processing channels", unit="channel", leave=True):

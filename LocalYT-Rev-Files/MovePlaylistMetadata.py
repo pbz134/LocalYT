@@ -3,6 +3,30 @@ import shutil
 from pathlib import Path
 from tqdm import tqdm
 
+from dbstate import changed_channel_set
+
+
+def _channel_of(root_path, videos_base):
+    """Return the channel name for a walk root, or None for the base itself."""
+    rel_parts = list(root_path.relative_to(videos_base).parts)
+    if not rel_parts:
+        return None
+    return rel_parts[0]
+
+
+def _prune_unchanged(dirs, root_path, videos_base, changed):
+    """In-place: remove subdirectories of channels that didn't change, so
+    os.walk never descends into them."""
+    if changed is None:
+        return
+    channel = _channel_of(root_path, videos_base)
+    if channel is None:
+        # Base folder itself: keep only subfolders of changed channels
+        dirs[:] = [d for d in dirs if d in changed]
+        return
+    if channel not in changed:
+        dirs[:] = []
+
 
 def organize_txt_files():
     script_dir = Path(__file__).parent
@@ -16,41 +40,52 @@ def organize_txt_files():
     if not videos_base.exists():
         print(f"Error: Videos directory not found at {videos_base}")
         return
-    
+
+    # Incremental: only channels that changed since the last update run
+    changed = changed_channel_set()
+    if changed is not None:
+        print(f"dbstate: processing {len(changed)} changed channel(s) instead of the whole database.")
+
     # PRE-BUILD LOOKUP: Scan target directories ONCE into hash maps
     # Structure: {target_name: {channel: {base_name: file_path}}}
     target_lookups = {}
     total_target_files = 0
-    
+
     for target_name, target_base in target_dirs.items():
         if not target_base.exists():
             print(f"Warning: {target_name} directory not found at {target_base}")
             continue
-        
+
         target_lookups[target_name] = {}
-        
+
         for channel_dir in target_base.iterdir():
             if not channel_dir.is_dir():
                 continue
-            
+            if changed is not None and channel_dir.name not in changed:
+                continue
+
             channel_name = channel_dir.name
             target_lookups[target_name][channel_name] = {}
-            
+
             # Single scan of this channel directory
             for txt_file in channel_dir.glob("*.txt"):
                 base_name = txt_file.stem
                 target_lookups[target_name][channel_name][base_name] = txt_file
                 total_target_files += 1
-    
+
     print(f"\nIndexed {total_target_files} target files for O(1) lookup")
-    
+
     # Collect directories to process
     dirs_to_process = []
     for root, dirs, files in os.walk(videos_base):
         root_path = Path(root)
+        _prune_unchanged(dirs, root_path, videos_base, changed)
         relative_path = root_path.relative_to(videos_base)
         path_parts = list(relative_path.parts)
-        
+
+        if changed is not None and path_parts and path_parts[0] not in changed:
+            continue
+
         if len(path_parts) >= 1:
             txt_files = [f for f in files if f.endswith('.txt')]
             if txt_files:
@@ -120,33 +155,42 @@ def organize_thumbnail_files():
         print(f"Error: Thumbnails directory not found at {thumbnails_base}")
         return
     
+    # Incremental: only channels that changed since the last update run
+    changed = changed_channel_set()
+
     # PRE-BUILD LOOKUP: Scan all thumbnails ONCE into hash map
     # Structure: {channel: {base_name: file_path}}
     thumbnail_lookup = {}
     total_thumbnails = 0
-    
+
     for channel_dir in thumbnails_base.iterdir():
         if not channel_dir.is_dir():
             continue
-        
+        if changed is not None and channel_dir.name not in changed:
+            continue
+
         channel_name = channel_dir.name
         thumbnail_lookup[channel_name] = {}
-        
+
         # Single scan - no more repeated exists() checks
         for image_file in channel_dir.glob("*.jpg"):
             base_name = image_file.stem
             thumbnail_lookup[channel_name][base_name] = image_file
             total_thumbnails += 1
-    
+
     print(f"\nIndexed {total_thumbnails} thumbnails for O(1) lookup")
-    
+
     # Collect all videos to process
     videos_to_process = []
     for root, dirs, files in os.walk(videos_base):
         root_path = Path(root)
+        _prune_unchanged(dirs, root_path, videos_base, changed)
         relative_path = root_path.relative_to(videos_base)
         path_parts = list(relative_path.parts)
-        
+
+        if changed is not None and path_parts and path_parts[0] not in changed:
+            continue
+
         if len(path_parts) >= 1:
             video_files = [f for f in files if f.endswith(('.mp4', '.mkv', '.mp3'))]
             if video_files:
@@ -217,33 +261,42 @@ def organize_comment_files():
         print(f"Error: Comments directory not found at {comments_base}")
         return
     
+    # Incremental: only channels that changed since the last update run
+    changed = changed_channel_set()
+
     # PRE-BUILD LOOKUP: Scan all comments ONCE into hash map
     # Structure: {channel: {base_name: file_path}}
     comment_lookup = {}
     total_comments = 0
-    
+
     for channel_dir in comments_base.iterdir():
         if not channel_dir.is_dir():
             continue
-        
+        if changed is not None and channel_dir.name not in changed:
+            continue
+
         channel_name = channel_dir.name
         comment_lookup[channel_name] = {}
-        
+
         # Scan for .json files
         for json_file in channel_dir.glob("*.json"):
             base_name = json_file.stem
             comment_lookup[channel_name][base_name] = json_file
             total_comments += 1
-    
+
     print(f"\nIndexed {total_comments} comment files for O(1) lookup")
-    
+
     # Collect all videos to process (same as thumbnails)
     videos_to_process = []
     for root, dirs, files in os.walk(videos_base):
         root_path = Path(root)
+        _prune_unchanged(dirs, root_path, videos_base, changed)
         relative_path = root_path.relative_to(videos_base)
         path_parts = list(relative_path.parts)
-        
+
+        if changed is not None and path_parts and path_parts[0] not in changed:
+            continue
+
         if len(path_parts) >= 1:
             video_files = [f for f in files if f.endswith(('.mp4', '.mkv', '.mp3'))]
             if video_files:

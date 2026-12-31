@@ -381,8 +381,17 @@ def main():
 
     # ---- 7. Persist manifest (drop channels that no longer exist)
     manifest = {ch: v for ch, v in manifest.items() if ch in all_channels_in_cache}
-    with open(MANIFEST_FILE, 'w', encoding='utf-8') as f:
-        json.dump(manifest, f, indent=2, ensure_ascii=False)
+    # Skip the write when nothing changed (keeps mtime/ETag stable)
+    old_manifest = None
+    if os.path.exists(MANIFEST_FILE):
+        try:
+            with open(MANIFEST_FILE, 'r', encoding='utf-8') as f:
+                old_manifest = json.load(f)
+        except Exception:
+            old_manifest = None
+    if old_manifest != manifest:
+        with open(MANIFEST_FILE, 'w', encoding='utf-8') as f:
+            json.dump(manifest, f, indent=2, ensure_ascii=False)
 
     print(f"Done! Created: {stats['created']}, Updated: {stats['updated']}, "
           f"Skipped: {stats['skipped']}, Removed: {stats['removed']}")

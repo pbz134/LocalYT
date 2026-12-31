@@ -7,6 +7,8 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 ROOT_DIR = SCRIPT_DIR.parent
 SUBTITLES_DIR = ROOT_DIR / "subtitles"
 
+from dbstate import changed_channel_set
+
 TARGET_STRING = "_NA"
 
 def remove_na_from_subtitles(subtitles_path, target_str):
@@ -17,13 +19,21 @@ def remove_na_from_subtitles(subtitles_path, target_str):
     
     # --- PRE-SCAN PHASE ---
     # Collect all subtitle files first to enable a progress bar
+    # Incremental: only channels that changed since the last update run
+    # (root-level .vtt files are always checked — there are only a few)
     files_to_process = []
-    
+
     if not os.path.exists(subtitles_path):
         print(f"Error: Subtitles directory not found at: {subtitles_path}")
         return
 
+    changed = changed_channel_set()
+
     for root, _, files in os.walk(subtitles_path):
+        rel = os.path.relpath(root, subtitles_path)
+        # Keep root-level files and files of changed channels only
+        if rel != '.' and changed is not None and rel.split(os.sep)[0] not in changed:
+            continue
         for file in files:
             files_to_process.append((root, file))
 

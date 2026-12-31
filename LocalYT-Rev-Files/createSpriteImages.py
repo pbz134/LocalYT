@@ -9,6 +9,8 @@ import random
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
+from dbstate import changed_channel_set
+
 # Optional: Check if Pillow is available
 try:
     from PIL import Image, ImageChops, ImageStat
@@ -401,17 +403,27 @@ def scan_videos_directory(videos_dir, spriteimages_dir, skip_existing=True):
 
     valid_extensions = ('.mp4', '.mkv', '.webm', '.avi', '.mov')
 
-    for root, _, files in os.walk(videos_dir):
-        for filename in files:
-            if filename.lower().endswith(valid_extensions):
-                relative_path = os.path.relpath(root, videos_dir)
-                path_parts = relative_path.split(os.sep)
+    # Incremental: only walk channels that changed since the last update run
+    changed = changed_channel_set()
+    if changed is None:
+        scan_roots = [videos_dir]
+    else:
+        scan_roots = [os.path.join(str(videos_dir), c) for c in sorted(changed)
+                      if os.path.isdir(os.path.join(str(videos_dir), c))]
+        print(f"dbstate: scanning {len(scan_roots)} changed channel(s) instead of the whole database.   ", end="\r")
 
-                if not path_parts or (path_parts[0] == '.' and len(path_parts) < 2):
-                    continue
+    for scan_root in scan_roots:
+        for root, _, files in os.walk(scan_root):
+            for filename in files:
+                if filename.lower().endswith(valid_extensions):
+                    relative_path = os.path.relpath(root, videos_dir)
+                    path_parts = relative_path.split(os.sep)
 
-                output_subdir = os.path.join(spriteimages_dir, relative_path)
-                tasks.append((root, filename, output_subdir))
+                    if not path_parts or (path_parts[0] == '.' and len(path_parts) < 2):
+                        continue
+
+                    output_subdir = os.path.join(spriteimages_dir, relative_path)
+                    tasks.append((root, filename, output_subdir))
 
     total_files = len(tasks)
     if total_files == 0:

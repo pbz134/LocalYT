@@ -71,6 +71,11 @@ if defined MISSING_TOOLS (
 echo All required FFmpeg tools are available.
 echo.
 
+:: ============================================================
+:: Detect changed channels (one stat-only scan of the database).
+:: db_changes.json is consumed by every script below so they only
+:: re-scan channels that changed since the last update run.
+:: ============================================================
 echo Detecting changed channels since last update...
 "%~dp0venv\python.exe" "%~dp0LocalYT-Rev-Files\dbstate.py" --detect
 for /f "usebackq delims=" %%i in (`"%~dp0venv\python.exe" "%~dp0LocalYT-Rev-Files\dbstate.py" --count`) do set "CHANGED_COUNT=%%i"
@@ -431,7 +436,7 @@ echo Generating playlist order files...
 echo Generating small thumbnails...
 %PY_WRAP% .\LocalYT-Rev-Files\createSmallThumbnails.py
 
-echo Generating video resolution + codec files...
+echo Generationg video resolution + codec files...
 %PY_WRAP% .\LocalYT-Rev-Files\createVideoresolutions.py
 
 echo Generating filedate cache...
@@ -455,6 +460,10 @@ if /i "!SEEKBAR_PREVIEWS!"=="yes" (
 )
 
 echo.
+:: ============================================================
+:: Save the new database state so the NEXT run only processes
+:: channels that changed since now.
+:: ============================================================
 echo Committing channel change state...
 "%~dp0venv\python.exe" "%~dp0LocalYT-Rev-Files\dbstate.py" --commit
 echo.

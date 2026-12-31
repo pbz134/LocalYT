@@ -3,6 +3,8 @@ import shutil
 import sys
 from pathlib import Path
 
+from dbstate import changed_channel_set
+
 def create_filename_files(videos_dir, filenames_dir):
     """
     Recursively scans /videos and its subdirectories,
@@ -19,11 +21,21 @@ def create_filename_files(videos_dir, filenames_dir):
     os.makedirs(filenames_dir, exist_ok=True)
     
     # Count files first for progress display
+    # Incremental: only walk channels that changed since the last update run
+    changed = changed_channel_set()
+    if changed is None:
+        scan_roots = [videos_dir]
+    else:
+        scan_roots = [os.path.join(str(videos_dir), c) for c in sorted(changed)
+                      if os.path.isdir(os.path.join(str(videos_dir), c))]
+        print(f"dbstate: scanning {len(scan_roots)} changed channel(s) instead of the whole database.   ", end="\r")
+
     files_to_process = []
-    for root, _, files in os.walk(videos_dir):
-        for filename in files:
-            if filename.endswith(('.mp4', '.mkv', '.mp3')):
-                files_to_process.append((root, filename))
+    for scan_root in scan_roots:
+        for root, _, files in os.walk(scan_root):
+            for filename in files:
+                if filename.endswith(('.mp4', '.mkv', '.mp3')):
+                    files_to_process.append((root, filename))
     
     total_files = len(files_to_process)
     

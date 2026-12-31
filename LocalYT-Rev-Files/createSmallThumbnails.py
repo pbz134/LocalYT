@@ -5,6 +5,8 @@ from pathlib import Path
 from PIL import Image
 import multiprocessing
 
+from dbstate import changed_channel_set
+
 # --- CONFIGURATION ---
 TARGET_WIDTH = 300
 # Only scan .jpg as requested
@@ -116,20 +118,30 @@ def main():
         return
 
     # 1. Fast Scan Phase (Single Threaded I/O is usually fine for listing)
+    # Incremental: only scan channels that changed since the last update run
     print("Scanning for .jpg files...", end="\r")
+    changed = changed_channel_set()
+    if changed is None:
+        scan_roots = [thumbnails_dir]
+    else:
+        scan_roots = [os.path.join(str(thumbnails_dir), c) for c in sorted(changed)
+                      if os.path.isdir(os.path.join(str(thumbnails_dir), c))]
+        print(f"dbstate: scanning {len(scan_roots)} changed channel(s) instead of the whole database.   ", end="\r")
+
     files_to_process = []
-    
-    for root, _, files in os.walk(thumbnails_dir):
-        for filename in files:
-            if filename.lower().endswith(SUPPORTED_EXTENSIONS):
-                # --- Ignore files that have "SpriteImg" in their name ---
-                if "spriteimg" in filename.lower():
-                    continue
-                # -------------------------------------------------------------
-                
-                full_path = os.path.join(root, filename)
-                rel_path = os.path.relpath(full_path, thumbnails_dir)
-                files_to_process.append((full_path, rel_path))
+
+    for scan_root in scan_roots:
+        for root, _, files in os.walk(scan_root):
+            for filename in files:
+                if filename.lower().endswith(SUPPORTED_EXTENSIONS):
+                    # --- Ignore files that have "SpriteImg" in their name ---
+                    if "spriteimg" in filename.lower():
+                        continue
+                    # -------------------------------------------------------------
+
+                    full_path = os.path.join(root, filename)
+                    rel_path = os.path.relpath(full_path, thumbnails_dir)
+                    files_to_process.append((full_path, rel_path))
 
     total_files = len(files_to_process)
     

@@ -2,6 +2,8 @@
 import os
 from pathlib import Path
 
+from dbstate import changed_channel_set
+
 def main():
     # Determine the subtitles directory (one level above the script)
     script_dir = Path(__file__).parent.resolve()
@@ -19,8 +21,20 @@ def main():
     print("-" * 40)
 
     # Recursively find all files ending in 'en-US.vtt'
+    # Incremental: only channels that changed since the last update run
+    # (root-level files are always checked — there are only a few)
     pattern = "*en-US.vtt"
-    files_found = list(target_dir.rglob(pattern))
+    files_found = []
+    changed = changed_channel_set()
+    for item in target_dir.rglob(pattern):
+        try:
+            rel_parts = item.relative_to(target_dir).parts
+        except ValueError:
+            continue
+        # Keep root-level files and files of changed channels only
+        if len(rel_parts) > 1 and changed is not None and rel_parts[0] not in changed:
+            continue
+        files_found.append(item)
 
     if not files_found:
         print("No files matching '*en-US.vtt' found.")

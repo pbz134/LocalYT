@@ -5,6 +5,8 @@ import sys
 from pathlib import Path
 from mutagen.mp3 import MP3
 
+from dbstate import changed_channel_set
+
 def get_file_length_fast(file_path):
     """Get the length of a video or audio file in seconds (optimized)."""
     
@@ -89,12 +91,22 @@ def create_videolengths(videos_dir, videolengths_dir):
     os.makedirs(videolengths_dir, exist_ok=True)
 
     # Count files first for progress display
+    # Incremental: only walk channels that changed since the last update run
     print("Scanning for media files...", end="\r")
+    changed = changed_channel_set()
+    if changed is None:
+        scan_roots = [videos_dir]
+    else:
+        scan_roots = [os.path.join(str(videos_dir), c) for c in sorted(changed)
+                      if os.path.isdir(os.path.join(str(videos_dir), c))]
+        print(f"dbstate: scanning {len(scan_roots)} changed channel(s) instead of the whole database.   ", end="\r")
+
     files_to_process = []
-    for root, _, files in os.walk(videos_dir):
-        for filename in files:
-            if filename.endswith(('.mp4', '.mkv', '.mp3')):
-                files_to_process.append((root, filename))
+    for scan_root in scan_roots:
+        for root, _, files in os.walk(scan_root):
+            for filename in files:
+                if filename.endswith(('.mp4', '.mkv', '.mp3')):
+                    files_to_process.append((root, filename))
     
     total_files = len(files_to_process)
     

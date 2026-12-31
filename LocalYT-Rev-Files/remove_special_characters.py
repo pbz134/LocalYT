@@ -9,6 +9,8 @@ import shutil
 import sys
 from pathlib import Path
 
+from dbstate import changed_channel_set, scan_roots_for_channels
+
 def get_progress_bar(current, total, width=20):
     """Generate a simple progress bar string."""
     if total == 0:
@@ -86,19 +88,20 @@ def clean_all_files():
     ]
     
     # Pre-scan to count all files for progress
+    # Incremental: only channels that changed since the last update run
     sys.stdout.write("Scanning files...".ljust(70) + "\r")
     sys.stdout.flush()
-    
+
+    changed = changed_channel_set()
+    if changed is not None:
+        print(f"dbstate: scanning {len(changed)} changed channel(s) instead of the whole database.   ", end="\r")
+
     files_to_check = []
     for dir_name in dirs_to_process:
-        dir_path = root_dir / dir_name
-        
-        if not dir_path.exists():
-            continue
-        
-        for item in dir_path.rglob('*'):
-            if item.is_file() and not item.name.startswith('.'):
-                files_to_check.append(item)
+        for scan_path in scan_roots_for_channels(root_dir, dir_name, changed):
+            for item in scan_path.rglob('*'):
+                if item.is_file() and not item.name.startswith('.'):
+                    files_to_check.append(item)
     
     total_files = len(files_to_check)
     

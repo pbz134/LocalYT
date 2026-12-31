@@ -6,6 +6,8 @@ import shutil
 import time
 from pathlib import Path
 
+from dbstate import changed_channel_set
+
 # --- DYNAMIC PATH RESOLUTION ---
 SCRIPT_DIR = Path(__file__).resolve().parent
 ROOT_DIR = SCRIPT_DIR.parent
@@ -126,7 +128,17 @@ def main():
         sys.exit(1)
 
     # Collect files
-    all_files = collect_files(VIDEOS_DIR)
+    # Incremental: only walk channels that changed since the last update run
+    changed = changed_channel_set()
+    if changed is None:
+        all_files = collect_files(VIDEOS_DIR)
+    else:
+        all_files = []
+        for channel in sorted(changed):
+            channel_dir = VIDEOS_DIR / channel
+            if channel_dir.is_dir():
+                all_files.extend(collect_files(channel_dir))
+        print(f"dbstate: scanning {len(changed)} changed channel(s) instead of the whole database.   ", end="\r")
     total_files = len(all_files)
     
     if total_files == 0:

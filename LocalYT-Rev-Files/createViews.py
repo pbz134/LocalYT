@@ -4,6 +4,8 @@ import sys
 import hashlib
 from pathlib import Path
 
+from dbstate import changed_channel_set
+
 def generate_view_count(video_name, subscriber_count):
     # Introduce additional randomness by varying the percentage of subscribers that contribute to the view count
     random_factor = random.uniform(0.10, 0.78)  # Random factor between 10% and 78%
@@ -36,10 +38,20 @@ def scan_videos_directory(videos_dir, viewcounts_dir, subcount_dir, skip_existin
         return
 
     # Pre-scan to count total files
-    for root, _, files in os.walk(videos_dir):
-        for filename in files:
-            if filename.endswith(('.mp4', '.mkv', '.mp3')):
-                files_to_process.append((root, filename))
+    # Incremental: only walk channels that changed since the last update run
+    changed = changed_channel_set()
+    if changed is None:
+        scan_roots = [videos_dir]
+    else:
+        scan_roots = [os.path.join(str(videos_dir), c) for c in sorted(changed)
+                      if os.path.isdir(os.path.join(str(videos_dir), c))]
+        print(f"dbstate: scanning {len(scan_roots)} changed channel(s) instead of the whole database.   ", end="\r")
+
+    for scan_root in scan_roots:
+        for root, _, files in os.walk(scan_root):
+            for filename in files:
+                if filename.endswith(('.mp4', '.mkv', '.mp3')):
+                    files_to_process.append((root, filename))
 
     total_files = len(files_to_process)
 
@@ -129,8 +141,10 @@ if __name__ == "__main__":
     import argparse
     
     parser = argparse.ArgumentParser(description='Generate view counts for videos')
-    parser.add_argument('--overwrite', action='store_true', 
+    parser.add_argument('--overwrite', action='store_true',
                        help='Overwrite existing view count files')
+    parser.add_argument('--all', '--force-all', action='store_true',
+                       help='Process the whole database, ignoring the pending change set')
     args = parser.parse_args()
     
     skip_existing = not args.overwrite

@@ -1,5 +1,6 @@
 import os
 import random
+import sys
 from pathlib import Path
 
 def generate_fuzzy_count(count_str: str) -> str:
@@ -33,54 +34,38 @@ def generate_fuzzy_count(count_str: str) -> str:
         return f"{num:,}"
         
     # Split into Significant Part (non-zeros) and Zero Part (trailing zeros)
-    # e.g., 1,360,000 -> sig="136", zeros="000"
-    # e.g., 33,500,000 -> sig="335", zeros="0000"
     significant_part = num_str[:first_zero_idx]
     zero_count = len(num_str) - first_zero_idx
     
     # Determine how many digits we MUST preserve to keep the number realistic
-    # We look at the length of the significant part.
     sig_len = len(significant_part)
     
-    digits_to_preserve = sig_len # Default: keep all significant digits
-    
-    # Special Rules based on Magnitude:
-    # If the number is huge but has few significant digits (e.g., 10,000), 
-    # we might want to lock it down more, or just let it run.
-    # Based on your requirements:
-    # > 1M: Keep at least 1st digit. 
-    # > 100k: Keep at least 1st 2 digits.
+    digits_to_preserve = sig_len
     
     if num >= 1_000_000:
-        # For millions, ensure we keep AT LEAST the 1st digit.
-        # If input is 33,500,000 (sig_len=3), we keep 3 digits (33x).
-        # If input is 1,200,000 (sig_len=2), we keep 2 digits (12x).
-        # This prevents 33M from becoming 39M.
         digits_to_preserve = max(1, sig_len) 
-        
     elif num >= 100_000:
-        # For 100k+, ensure we keep AT LEAST the 1st 2 digits.
-        # Input 163,000 (sig_len=3) -> keep 3 (163).
-        # Input 99,000 (sig_len=2) -> keep 2 (99).
         digits_to_preserve = max(2, sig_len)
 
     # --- Calculate Bounds ---
-    
-    # The Fixed Prefix (what stays constant)
     prefix = significant_part[:digits_to_preserve]
-    
-    # The Maximum Cap
-    # We create a number consisting of the Prefix followed by all 9s.
-    # Example: 33,500,000 -> Prefix "335" -> Max "33,599,999"
     total_length = len(num_str)
     max_cap_str = prefix.ljust(total_length, '9')
     max_cap = int(max_cap_str)
     
     # Generate Random Number
-    # Range is [Original Number, Max Cap]
     new_num = random.randint(num, max_cap)
     
     return f"{new_num:,}"
+
+def get_progress_bar(current, total, width=20):
+    """Generate a simple progress bar string."""
+    if total == 0:
+        return "[" + " " * width + "]"
+    
+    filled = int((current / total) * width)
+    bar = "=" * filled + " " * (width - filled)
+    return f"[{bar}]"
 
 def main():
     script_dir = Path(__file__).resolve().parent
@@ -99,16 +84,25 @@ def main():
         print("No .txt files found in the subcount directory.")
         return
 
-    print(f"Found {len(txt_files)} files to process...")
+    total_files = len(txt_files)
     
-    for file_path in txt_files:
+    # Stats tracking
+    created_count = 0
+    skipped_count = 0
+    error_count = 0
+    
+    for i, file_path in enumerate(txt_files, 1):
         output_path = fuzzy_dir / file_path.name
         
+        # Build status message with progress bar
+        progress_bar = get_progress_bar(i, total_files)
+        status_msg = f"{progress_bar} {i}/{total_files} (Created: {created_count} | Skipped: {skipped_count})"
+        sys.stdout.write(status_msg.ljust(70) + "\r")
+        sys.stdout.flush()
+        
         if output_path.exists():
-            # Optional: Comment this out if you want to re-process files
-            # print(f"Skipped: {file_path.name} (already processed)")
-            # continue
-            pass
+            skipped_count += 1
+            continue
 
         try:
             with open(file_path, 'r', encoding='utf-8') as f:
@@ -119,10 +113,25 @@ def main():
             with open(output_path, 'w', encoding='utf-8') as f:
                 f.write(fuzzy_count)
                 
-            print(f"Processed: {file_path.name} -> {original_count.strip()} | {fuzzy_count}")
+            created_count += 1
             
         except Exception as e:
-            print(f"Error processing {file_path.name}: {e}")
+            error_count += 1
+            print(f"\nError processing {file_path.name}: {e}")
+            sys.stdout.write(status_msg.ljust(70) + "\r")
+            sys.stdout.flush()
+
+    # Clear status line and print final summary
+    sys.stdout.write(" " * 70 + "\r")
+    sys.stdout.flush()
+    
+    print(f"Fuzzy Count Generation Complete:")
+    print(f"  Total Files Scanned:   {total_files}")
+    print(f"  New Files Created:     {created_count}")
+    print(f"  Skipped (Exist):       {skipped_count}")
+    
+    if error_count > 0:
+        print(f"  Errors:                 {error_count} (Check warnings above)")
 
 if __name__ == "__main__":
     main()

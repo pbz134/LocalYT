@@ -9,6 +9,8 @@ from pathlib import Path
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
+from dbstate import changed_channel_set
+
 # Ensure UTF-8 encoding for stdout/stderr
 if sys.stdout.encoding != 'utf-8':
     sys.stdout.reconfigure(encoding='utf-8')
@@ -161,13 +163,23 @@ def create_filedates(videos_dir, filedates_dir, max_workers=16):
     print(f"Scanning {videos_dir} for media files...")
 
     # 1. Gather all files first (This is fast)
+    # Incremental: only walk channels that changed since the last update run
+    changed = changed_channel_set()
+    if changed is None:
+        scan_roots = [str(videos_dir)]
+    else:
+        scan_roots = [os.path.join(str(videos_dir), c) for c in sorted(changed)
+                      if os.path.isdir(os.path.join(str(videos_dir), c))]
+        print(f"dbstate: scanning {len(scan_roots)} changed channel(s) instead of the whole database.")
+
     files_to_process = []
-    for root, _, files in os.walk(videos_dir):
-        for filename in files:
-            if filename.endswith(('.mp4', '.mkv', '.mp3')):
-                file_path = os.path.normpath(os.path.join(root, filename))
-                if os.path.exists(file_path):
-                    files_to_process.append(file_path)
+    for scan_root in scan_roots:
+        for root, _, files in os.walk(scan_root):
+            for filename in files:
+                if filename.endswith(('.mp4', '.mkv', '.mp3')):
+                    file_path = os.path.normpath(os.path.join(root, filename))
+                    if os.path.exists(file_path):
+                        files_to_process.append(file_path)
 
     total_files = len(files_to_process)
     print(f"Found {total_files} media files. Starting multi-threaded processing ({max_workers} threads)...")
@@ -223,8 +235,14 @@ def resolve_duplicate_filedates(filedates_dir, videos_dir):
 
     print("Resolving duplicate filedates (root vs. playlist folders; this could take a while)...")
 
+    # Incremental: only resolve duplicates for channels that changed since the
+    # last update run
+    changed = changed_channel_set()
+
     for channel_entry in os.scandir(filedates_dir):
         if not channel_entry.is_dir() or channel_entry.name.startswith('._'):
+            continue
+        if changed is not None and channel_entry.name not in changed:
             continue
 
         channel_name = channel_entry.name

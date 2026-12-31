@@ -4,6 +4,8 @@ import json
 import sys
 from pathlib import Path
 
+from dbstate import changed_channel_set
+
 def get_video_resolution(file_path):
     """
     Get the resolution and codec of a video file using ffprobe.
@@ -80,13 +82,23 @@ def create_videoresolutions(videos_dir, output_dir):
     os.makedirs(output_dir, exist_ok=True)
 
     print("Scanning for video files...", end="\r")
+    # Incremental: only walk channels that changed since the last update run
+    changed = changed_channel_set()
+    if changed is None:
+        scan_roots = [videos_dir]
+    else:
+        scan_roots = [os.path.join(str(videos_dir), c) for c in sorted(changed)
+                      if os.path.isdir(os.path.join(str(videos_dir), c))]
+        print(f"dbstate: scanning {len(scan_roots)} changed channel(s) instead of the whole database.   ", end="\r")
+
     files_to_process = []
-    for root, _, files in os.walk(videos_dir):
-        for filename in files:
-            if filename.startswith('._'):
-                continue
-            if filename.endswith(('.mp4', '.mkv', '.avi', '.mov', '.wmv', '.flv', '.webm')):
-                files_to_process.append((root, filename))
+    for scan_root in scan_roots:
+        for root, _, files in os.walk(scan_root):
+            for filename in files:
+                if filename.startswith('._'):
+                    continue
+                if filename.endswith(('.mp4', '.mkv', '.avi', '.mov', '.wmv', '.flv', '.webm')):
+                    files_to_process.append((root, filename))
     
     total_files = len(files_to_process)
     

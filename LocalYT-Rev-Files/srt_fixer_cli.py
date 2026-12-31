@@ -4,6 +4,8 @@ from argparse import ArgumentParser
 
 import argparse
 import os
+
+from dbstate import changed_channel_set
 from simplesrt import process_srt
 
 
@@ -39,8 +41,16 @@ def main():
             output_directory = input_directory
 
         # Gather all files recursively first to allow accurate progress bar counting
+        # Incremental: only process subtitle files of channels that changed since
+        # the last update run (root-level files are always processed)
         all_files = []
+        changed = changed_channel_set()
+        if changed is not None:
+            print(f"dbstate: processing {len(changed)} changed channel(s) instead of the whole database.")
         for root, _, files in os.walk(input_directory):
+            rel = os.path.relpath(root, input_directory)
+            if rel != '.' and changed is not None and rel.split(os.sep)[0] not in changed:
+                continue
             for file in files:
                 if file.endswith(".srt") or file.endswith(".vtt"):
                     all_files.append((root, file))

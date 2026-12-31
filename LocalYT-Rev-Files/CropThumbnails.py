@@ -12,6 +12,8 @@ import numpy as np
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import sys
 
+from dbstate import changed_channel_set
+
 def find_content_boundaries(image, threshold=30):
     """
     Find the actual content boundaries by detecting where black bars end.
@@ -308,6 +310,8 @@ def main():
                        help='Minimum image dimension to process (default: 100)')
     parser.add_argument('--mode', '-m', choices=['zoom', 'black', 'color'], default='zoom',
                        help='Mode for fixing aspect ratio: zoom (crop), black (black borders), color (colored borders using most common color) - default: zoom')
+    parser.add_argument('--all', '--force-all', action='store_true',
+                       help='Process the whole database, ignoring the pending change set')
     
     args = parser.parse_args()
     
@@ -328,7 +332,22 @@ def main():
         files = list(root_dir.glob('*'))
     
     image_files = [f for f in files if f.is_file() and f.suffix.lower() in image_extensions]
-    
+
+    # Incremental: only process thumbnails of channels that changed since the
+    # last update run (stray root-level files are always checked)
+    changed = changed_channel_set()
+    if changed is not None:
+        def _in_changed(p):
+            try:
+                parts = p.relative_to(root_dir).parts
+            except ValueError:
+                return True
+            if len(parts) <= 1:
+                return True
+            return parts[0] in changed
+        image_files = [f for f in image_files if _in_changed(f)]
+        print(f"dbstate: scanning {len(changed)} changed channel(s) instead of the whole database.")
+
     total_files = len(image_files)
     
     if total_files == 0:

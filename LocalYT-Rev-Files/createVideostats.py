@@ -4,6 +4,8 @@ import sys
 import argparse
 from pathlib import Path
 
+from dbstate import changed_channel_set
+
 # ---------------------------------------------------------------------------
 # Like-rate tiers by view count.
 # Real YouTube data (Voclify / CreatorDB): median like-to-view ratio is ~2.4%
@@ -124,7 +126,13 @@ def scan_videos_directory(videos_dir, videostats_dir, subcount_dir,
         channels_to_process = [resolved]
         print(f"Restricting to channel: {resolved}                    \r")
     else:
-        channels_to_process = all_channels
+        # Incremental: only channels that changed since the last update run
+        changed = changed_channel_set()
+        if changed is not None:
+            channels_to_process = [c for c in all_channels if c in changed]
+            print(f"dbstate: processing {len(channels_to_process)} of {len(all_channels)} channel(s) (changed since last run).   ", end="\r")
+        else:
+            channels_to_process = all_channels
 
     files_to_process = []
 
@@ -234,6 +242,11 @@ if __name__ == "__main__":
         "--overwrite",
         action="store_true",
         help="Regenerate existing videostats files (use after views are generated)."
+    )
+    parser.add_argument(
+        "--all", "--force-all",
+        action="store_true",
+        help="Process the whole database, ignoring the pending change set."
     )
     args = parser.parse_args()
 
